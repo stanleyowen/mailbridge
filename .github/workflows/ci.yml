@@ -16,9 +16,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 26, cache: npm }
       - run: npm ci --no-fund
       - run: npm run typecheck
@@ -33,11 +33,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [apps/api/test/int-api, apps/worker/test/int-delivery, apps/worker/test/int-failures, apps/worker/test/int-scale]
+        suite: [apps/api/test/int-api, apps/worker/test/int-delivery, apps/worker/test/int-failures, apps/worker/test/int-scale, apps/worker/test/int-hostile, apps/monitor/test/int-monitor]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 26, cache: npm }
       - run: npm ci --no-fund --no-audit
       - run: npm run dev:up
@@ -46,7 +46,7 @@ jobs:
   images:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
       - name: Lay out the files the way the server does
         run: ./deploy/stage.sh "$RUNNER_TEMP/stack"
@@ -58,6 +58,11 @@ jobs:
           echo GOOGLE_CLIENT_ID=ci > .env
           sudo chown -R 1000:1000 secrets data
           docker compose up -d --build --wait --wait-timeout 180 || { docker compose logs; exit 1; }
+      - name: A backup can be made and restored
+        working-directory: ${{ runner.temp }}/stack
+        run: |
+          docker compose exec -T backup /backup.sh now
+          sudo ./restore.sh "$(sudo ls data/backups | grep dump | tail -1)"
       - name: The worker must not reach private addresses
         working-directory: ${{ runner.temp }}/stack
         run: |
