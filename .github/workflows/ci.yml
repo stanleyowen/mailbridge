@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: npm }
+      - run: npm ci --no-fund
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build:web
+        env: { VITE_API_URL: "https://api.example.invalid", VITE_KEY_PIN: ci }
+      - run: npm audit --audit-level=moderate
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [apps/api/test/int-api, apps/worker/test/int-delivery, apps/worker/test/int-failures, apps/worker/test/int-scale]
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: npm }
+      - run: npm ci --no-fund --no-audit
+      - run: npm run dev:up
+      - run: node --test ${{ matrix.suite }}.test.ts
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Lay out the files the way the server does
+        run: ./deploy/stage.sh "$RUNNER_TEMP/stack"
+      - name: Start everything and wait until it is healthy
+        working-directory: ${{ runner.temp }}/stack
+        run: |
+          ./setup.sh >/dev/null
+          echo ci > secrets/google_client_secret; chmod 600 secrets/google_client_secret
+          echo GOOGLE_CLIENT_ID=ci > .env
+          sudo chown -R 1000:1000 secrets data
+          docker compose up -d --build --wait --wait-timeout 180 || { docker compose logs; exit 1; }
+      - name: The worker must not reach private addresses
+        working-directory: ${{ runner.temp }}/stack
+        run: |
+          reach() { docker compose exec -T worker node -e 'const s=require("net").connect({host:process.argv[1],port:+process.argv[2],timeout:3000});s.on("connect",()=>process.exit(0));for(const e of ["timeout","error"])s.on(e,()=>process.exit(1))' "$@"; }
+          reach 1.1.1.1 443
+          sudo python3 -m http.server 993 --bind 0.0.0.0 >/dev/null 2>&1 & sleep 2
+          for ip in 172.17.0.1 $(hostname -I | tr ' ' '\n' | grep -v :); do if reach "$ip" 993; then echo "reached $ip"; exit 1; fi; done
