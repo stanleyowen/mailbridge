@@ -1,0 +1,152 @@
+# Mailbridge on one server (~/server/mailbridge). Nothing is published on the
+# host: visitors arrive through the Cloudflare Tunnel, which only reaches the api.
+#
+#   admin   updates the database, then idles      database only
+#   api     accounts                              database, Google
+#   worker  the only one with the private key     database, Google, mail servers
+#
+# api and worker sit behind a guard: a firewall they cannot change, which keeps
+# them away from the home network even if their own checks fail.
+name: mailbridge
+
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  logging: { driver: json-file, options: { max-size: "1m", max-file: "3" } }
+
+x-app: &app
+  <<: *hardened
+  image: mailbridge-app:latest
+  user: "1000:1000"
+  tmpfs: ["/tmp:size=16m,mode=1777"]
+
+x-guard: &guard
+  <<: *hardened
+  build: { context: ., target: guard }
+  image: mailbridge-guard:latest
+  cap_add: [NET_ADMIN]
+  mem_limit: 32m
+  dns: ["1.1.1.1", "8.8.8.8"]
+
+x-guard-env: &guard-env
+  DATABASE: 10.77.31.2
+  RESOLVERS: "1.1.1.1, 8.8.8.8"
+
+services:
+  postgres:
+    <<: *hardened
+    image: postgres:18-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    user: "1000:1000"
+    environment:
+      POSTGRES_DB: mailbridge
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner
+      POSTGRES_INITDB_ARGS: --auth=scram-sha-256
+      PGDATA: /data/pg
+    command: ["postgres", "-c", "max_connections=60", "-c", "shared_buffers=96MB", "-c", "log_statement=none", "-c", "log_min_error_statement=panic", "-c", "log_error_verbosity=terse"]
+    secrets: [db_owner]
+    volumes: ["./data/postgres:/data"]
+    tmpfs: ["/tmp:size=16m,mode=1777", "/var/run/postgresql:size=1m,mode=1777"]
+    shm_size: 64m
+    mem_limit: 512m
+    pids_limit: 128
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "mailbridge", "-h", "127.0.0.1"], interval: 10s, timeout: 3s, start_period: 30s, start_interval: 1s, retries: 5 }
+    networks: { db: { ipv4_address: 10.77.31.2 } }
+
+  admin:
+    <<: *app
+    build: { context: ., target: app }
+    command: ["node", "apps/admin/src/main.ts"]
+    environment:
+      DATABASE_URL_FILE: /run/secrets/db_url_owner
+      MAILBRIDGE_API_PASSWORD_FILE: /run/secrets/db_api
+      MAILBRIDGE_WORKER_PASSWORD_FILE: /run/secrets/db_worker
+    secrets: [db_url_owner, db_api, db_worker]
+    mem_limit: 128m
+    healthcheck: { test: ["CMD", "test", "-f", "/tmp/ready"], interval: 30s, start_period: 60s, start_interval: 1s }
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [db]
+
+  api-guard:
+    <<: *guard
+    environment: { <<: *guard-env, ALLOW_OUT: "443", ALLOW_IN: "8787" }
+    networks: { db: {}, front: { aliases: [api] }, api-out: {} }
+
+  api:
+    <<: *app
+    command: ["node", "--disable-proto=delete", "--max-old-space-size=160", "apps/api/src/main.ts"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      ORIGIN: ${ORIGIN:-https://mailbridge.stanleyowen.com}
+      API_ORIGIN: ${API_ORIGIN:-https://mailbridge-api.stanleyowen.com}
+      EARLY_ACCESS: ${EARLY_ACCESS:-}
+      # Only the tunnel can reach the api, and Cloudflare always sets this header itself.
+      CLIENT_IP_HEADER: cf-connecting-ip
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
+      GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret
+      DATABASE_URL_FILE: /run/secrets/db_url_api
+      LIMIT_KEY_FILE: /run/secrets/limit_key
+      SEALING_KEY_ID: ${SEALING_KEY_ID:-home-1}
+      SEALING_PUBLIC_KEY_FILE: /run/secrets/sealing_public
+    secrets: [google_client_secret, db_url_api, limit_key, sealing_public]
+    mem_limit: 256m
+    healthcheck: { test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8787/api/health"], interval: 30s, timeout: 5s, start_period: 20s, start_interval: 1s }
+    depends_on: { admin: { condition: service_healthy }, api-guard: { condition: service_healthy } }
+    network_mode: service:api-guard
+
+  worker-guard:
+    <<: *guard
+    environment: { <<: *guard-env, ALLOW_OUT: "443, 993" }
+    networks: [db, worker-out]
+
+  worker:
+    <<: *app
+    command: ["node", "--disable-proto=delete", "--max-old-space-size=384", "apps/worker/src/main.ts"]
+    stop_grace_period: 30s # finish the message being sent
+    environment:
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
+      GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret
+      DATABASE_URL_FILE: /run/secrets/db_url_worker
+      HASH_KEY_FILE: /run/secrets/hash_key
+      SEALING_KEY_ID: ${SEALING_KEY_ID:-home-1}
+      SEALING_PRIVATE_KEY_FILE: /run/secrets/sealing_private
+    secrets: [google_client_secret, db_url_worker, hash_key, sealing_private]
+    mem_limit: 640m
+    ulimits: { nofile: { soft: 16384, hard: 16384 }, core: 0 }
+    healthcheck: { test: ["CMD-SHELL", "[ -n \"$$(find /tmp/alive -mmin -1)\" ]"], interval: 30s, timeout: 3s, start_period: 30s, start_interval: 2s }
+    depends_on: { admin: { condition: service_healthy }, worker-guard: { condition: service_healthy } }
+    network_mode: service:worker-guard
+
+  cloudflared:
+    <<: *hardened
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    command: tunnel --no-autoupdate --loglevel warn run --url http://api:8787
+    environment: { TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}" }
+    mem_limit: 256m
+    depends_on: { api: { condition: service_healthy } }
+    networks: [front, tunnel-out]
+
+networks:
+  db: { internal: true, ipam: { config: [{ subnet: 10.77.31.0/28 }] } }
+  front: { internal: true }
+  api-out: {}
+  worker-out: {}
+  tunnel-out: {}
+
+secrets:
+  db_owner: { file: ./secrets/db_owner }
+  db_api: { file: ./secrets/db_api }
+  db_worker: { file: ./secrets/db_worker }
+  db_url_owner: { file: ./secrets/db_url_owner }
+  db_url_api: { file: ./secrets/db_url_api }
+  db_url_worker: { file: ./secrets/db_url_worker }
+  google_client_secret: { file: ./secrets/google_client_secret }
+  limit_key: { file: ./secrets/limit_key }
+  hash_key: { file: ./secrets/hash_key }
+  sealing_public: { file: ./secrets/sealing_public }
+  sealing_private: { file: ./secrets/sealing_private }
