@@ -1,0 +1,45 @@
+/** The single place for checking data that comes from outside. */
+import { checkHostname } from './net-guard.ts';
+
+export const IMAP_PORT = 993;
+export interface MailboxSecret { host: string; port: typeof IMAP_PORT; username: string; password: string }
+export interface GmailSecret { refreshToken: string }
+
+export class ValidationError extends Error {}
+
+const isText = (v: unknown, max: number): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v); // no CR/LF: IMAP command injection
+
+export function parseMailboxSecret(v: unknown): MailboxSecret {
+  const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+  if (!isText(o.host, 253) || !isText(o.username, 320) || !isText(o.password, 512)) throw new ValidationError('invalid mailbox details');
+  if (o.port !== IMAP_PORT) throw new ValidationError('only port 993 is supported');
+  return { host: checkHostname(o.host), port: IMAP_PORT, username: o.username, password: o.password };
+}
+
+export function parseGmailSecret(v: unknown): GmailSecret {
+  const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+  if (!isText(o.refreshToken, 2048)) throw new ValidationError('invalid Gmail token');
+  return { refreshToken: o.refreshToken };
+}
+
+// Gmail keeps these names for itself.
+const RESERVED = new Set(['inbox', 'sent', 'draft', 'drafts', 'spam', 'trash', 'bin', 'unread', 'starred', 'important', 'chat', 'chats', 'scheduled', 'snoozed', 'all mail', 'muted']);
+
+export function parseName(v: unknown): string {
+  if (typeof v !== 'string' || !isText(v.trim(), 320)) throw new ValidationError('invalid_name');
+  return v.trim();
+}
+/** A Gmail label, or null for none. */
+export function parseLabel(v: unknown): string | null {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v !== 'string' || !isText(v.trim(), 100)) throw new ValidationError('invalid_label');
+  const name = v.trim();
+  if (RESERVED.has(name.toLowerCase()) || name.split('/').some((p) => !p.trim())) throw new ValidationError('invalid_label');
+  return name;
+}
+export function parseIncludeDays(v: unknown): 0 | 7 {
+  if (v === undefined || v === 0) return 0;
+  if (v === 7) return 7;
+  throw new ValidationError('invalid_days');
+}
