@@ -26,7 +26,6 @@ x-app: &app
 
 x-guard: &guard
   <<: *hardened
-  build: { context: ., target: guard }
   image: mailbridge-guard:latest
   cap_add: [NET_ADMIN]
   mem_limit: 32m
@@ -72,6 +71,7 @@ services:
 
   api-guard:
     <<: *guard
+    build: { context: ., target: guard } # once: two builds of one image can collide
     environment: { <<: *guard-env, ALLOW_OUT: "443", ALLOW_IN: "8787" }
     networks: { db: {}, front: { aliases: [api] }, api-out: {} }
 
