@@ -132,7 +132,8 @@ services:
     networks: [front, tunnel-out]
 
 networks:
-  db: { internal: true, ipam: { config: [{ subnet: 10.77.31.0/28 }] } }
+  # Automatic addresses come from the upper half, so none can take the database's fixed one.
+  db: { internal: true, ipam: { config: [{ subnet: 10.77.31.0/27, ip_range: 10.77.31.16/28 }] } }
   front: { internal: true }
   api-out: {}
   worker-out: {}
