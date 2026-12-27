@@ -28,6 +28,9 @@ name=mailbridge mode=sync repo=https://github.com/stanleyowen/mailbridge.git dir
 ```
 
 ## Running it
-- **Open or close sign-ups:** `docker compose exec postgres psql -h 127.0.0.1 -U postgres mailbridge -c "UPDATE service SET signups_open = false"`. `EARLY_ACCESS` accounts can always sign up.
+- **Open or close sign-ups** (`true` or `false`). `EARLY_ACCESS` accounts can always sign up:
+  ```
+  docker compose exec postgres sh -c 'PGPASSWORD=$(cat /run/secrets/db_owner) psql -h 127.0.0.1 -U postgres mailbridge -c "UPDATE service SET signups_open = false"'
+  ```
 - **Stop all mail at once:** `docker compose stop worker`.
 - **Back up** `secrets/` and the database separately. Together they unlock every password. Without `secrets/sealing_private`, everyone has to enter their password again.
