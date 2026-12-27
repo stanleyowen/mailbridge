@@ -17,7 +17,7 @@ const PRIVACY: Record<Lang, Doc> = {
         'Sign-in sessions for up to 30 days, and scrambled network addresses for up to a day, to limit abuse.']],
       ['What we never store', ['Subjects, senders, message text and attachments. Mail passes through memory on its way to Gmail. It is not written to disk or logs, and nobody reads it.']],
       ['Google data', [
-        'We ask Google for your address, permission to add mail, and permission to manage labels. We can’t read, search or delete anything in your Gmail.',
+        'We ask Google for your address, permission to add mail, and permission to manage labels. We use the labels permission only to find or create the label you chose. We can’t read, search or delete the mail in your Gmail.',
         'Mailbridge’s use of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements. We use it only to provide this service. We don’t sell it, use it for advertising or to train AI, or pass it to anyone except as needed to run the service, for security, or where the law requires it.']],
       ['Other companies involved', [
         'Google signs you in and receives your mail. Netlify and Cloudflare deliver this website, and Cloudflare also carries traffic to our server. They work worldwide, so your data may pass through other countries.',
@@ -41,7 +41,7 @@ const PRIVACY: Record<Lang, Doc> = {
         '登入狀態最多保留 30 天，經雜湊處理的網路位址最多保留一天：用於防止濫用。']],
       ['我們不會儲存的資料', ['主旨、寄件者、信件內容和附件。信件只會經過記憶體送往 Gmail，不會寫入硬碟或記錄檔，也沒有人會閱讀。']],
       ['Google 資料', [
-        '我們向 Google 取得您的郵件地址、新增信件的權限，以及管理標籤的權限。我們無法讀取、搜尋或刪除您 Gmail 裡的任何內容。',
+        '我們向 Google 取得您的郵件地址、新增信件的權限，以及管理標籤的權限。標籤權限只用於尋找或建立您選擇的標籤。我們無法讀取、搜尋或刪除您 Gmail 裡的信件。',
         'Mailbridge 使用從 Google API 取得的資訊時，會遵守《Google API 服務使用者資料政策》，包括「有限使用」規定。資料只用於提供本服務，不會出售、用於廣告或訓練 AI，也不會交給他人，除非是為了運作本服務、維護安全或依法必須提供。']],
       ['其他參與的公司', [
         'Google 負責登入並接收信件。Netlify 和 Cloudflare 負責傳送本網站，Cloudflare 也負責將流量傳到我們的伺服器。這些公司在全球營運，您的資料可能會經過其他國家。',
