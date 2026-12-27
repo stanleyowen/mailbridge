@@ -4,6 +4,8 @@
 #   admin   updates the database, then idles      database only
 #   api     accounts                              database, Google
 #   worker  the only one with the private key     database, Google, mail servers
+#   monitor alerts on Discord                     database, port 443
+#   backup  nightly, each one test-restored       database only
 #
 # api and worker sit behind a guard: a firewall they cannot change, which keeps
 # them away from the home network even if their own checks fail.
@@ -63,7 +65,8 @@ services:
       DATABASE_URL_FILE: /run/secrets/db_url_owner
       MAILBRIDGE_API_PASSWORD_FILE: /run/secrets/db_api
       MAILBRIDGE_WORKER_PASSWORD_FILE: /run/secrets/db_worker
-    secrets: [db_url_owner, db_api, db_worker]
+      MAILBRIDGE_MONITOR_PASSWORD_FILE: /run/secrets/db_monitor
+    secrets: [db_url_owner, db_api, db_worker, db_monitor]
     mem_limit: 128m
     healthcheck: { test: ["CMD", "test", "-f", "/tmp/ready"], interval: 30s, start_period: 60s, start_interval: 1s }
     depends_on: { postgres: { condition: service_healthy } }
@@ -121,6 +124,33 @@ services:
     depends_on: { admin: { condition: service_healthy }, worker-guard: { condition: service_healthy } }
     network_mode: service:worker-guard
 
+  monitor:
+    <<: *app
+    command: ["node", "--disable-proto=delete", "--max-old-space-size=64", "apps/monitor/src/main.ts"]
+    environment:
+      ORIGIN: ${ORIGIN:-https://mailbridge.stanleyowen.com}
+      ALERT_ACCOUNTS: ${ALERT_ACCOUNTS:-}
+      GMAIL_ACCESS_DAYS: ${GMAIL_ACCESS_DAYS:-7}
+      DATABASE_URL_FILE: /run/secrets/db_url_monitor
+      DISCORD_URL_FILE: /run/secrets/discord_url
+    secrets: [db_url_monitor, discord_url]
+    mem_limit: 128m
+    healthcheck: { test: ["CMD-SHELL", "[ -n \"$$(find /tmp/alive -mmin -4)\" ]"], interval: 60s, timeout: 3s, start_period: 30s, start_interval: 2s }
+    depends_on: { admin: { condition: service_healthy }, api-guard: { condition: service_healthy } }
+    network_mode: service:api-guard
+
+  backup:
+    <<: *hardened
+    build: { context: ., target: backup }
+    image: mailbridge-backup:latest
+    user: "1000:1000"
+    secrets: [db_owner]
+    volumes: ["./data/backups:/backups"]
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    mem_limit: 256m
+    depends_on: { admin: { condition: service_healthy } }
+    networks: [db]
+
   cloudflared:
     <<: *hardened
     profiles: [tunnel]
@@ -143,7 +173,10 @@ secrets:
   db_owner: { file: ./secrets/db_owner }
   db_api: { file: ./secrets/db_api }
   db_worker: { file: ./secrets/db_worker }
+  db_monitor: { file: ./secrets/db_monitor }
   db_url_owner: { file: ./secrets/db_url_owner }
+  db_url_monitor: { file: ./secrets/db_url_monitor }
+  discord_url: { file: ./secrets/discord_url }
   db_url_api: { file: ./secrets/db_url_api }
   db_url_worker: { file: ./secrets/db_url_worker }
   google_client_secret: { file: ./secrets/google_client_secret }

@@ -4,4 +4,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; out="$1"; mkdir -p "$out/apps"
 git archive HEAD package.json package-lock.json .npmrc tsconfig.json packages apps .dockerignore | tar -x -C "$out"
-cp -R deploy/Dockerfile deploy/docker-compose.yml deploy/guard deploy/setup.sh deploy/.env.example "$out/"
+cp -R deploy/Dockerfile deploy/docker-compose.yml deploy/guard deploy/backup deploy/setup.sh deploy/restore.sh deploy/.env.example "$out/"
