@@ -1,0 +1,14 @@
+# Throwaway services for tests. Loopback only; `npm run dev:down` deletes everything.
+name: mailbridge-dev
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment: { POSTGRES_PASSWORD: dev, POSTGRES_DB: mailbridge }
+    command: ["postgres", "-c", "fsync=off", "-c", "max_connections=200"]
+    ports: ["127.0.0.1:55432:5432"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "mailbridge", "-h", "127.0.0.1"], interval: 1s, retries: 40 }
+  dovecot:
+    image: dovecot/dovecot:latest
+    environment: { USER_PASSWORD: "dev" }
+    volumes: ["./dovecot.conf:/etc/dovecot/conf.d/90-tests.conf:ro"]
+    ports: ["127.0.0.1:55993:31993"]
