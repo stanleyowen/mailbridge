@@ -1,0 +1,5 @@
+{
+  "name": "@mailbridge/core", "version": "0.1.0", "private": true, "license": "AGPL-3.0-only", "type": "module",
+  "exports": { "./seal": "./src/seal.ts", "./net-guard": "./src/net-guard.ts", "./db": "./src/db.ts", "./validate": "./src/validate.ts", "./config": "./src/config.ts" },
+  "dependencies": { "ipaddr.js": "^2.5.0", "pg": "^8.23.1" }
+}

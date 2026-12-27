@@ -1,0 +1,11 @@
+*
+!package.json
+!package-lock.json
+!.npmrc
+!tsconfig.json
+!packages
+!apps
+!guard
+**/node_modules
+**/dist
+**/.DS_Store
