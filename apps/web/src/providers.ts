@@ -14,7 +14,8 @@ export function guess(address: string): Guess | null {
   const domain = address.trim().toLowerCase().split('@')[1] ?? '';
   if (!/^[^.\s]+(\.[^.\s]+)+$/.test(domain)) return null;
   const label = domain.split('.').findLast((p, i, all) => i < all.length - 1 && !['com', 'edu', 'org', 'net', 'gov', 'ac', 'co'].includes(p)) ?? domain;
-  const host = HOSTS[domain] ?? `imap.${domain}`;
+  // Addresses like name@mail.school.edu usually name the server itself.
+  const host = HOSTS[domain] ?? (domain.startsWith('mail.') ? domain : `imap.${domain}`);
   if (MICROSOFT.test(domain)) return { host: 'outlook.office365.com', label: 'Outlook', note: 'outlook' };
   return { host, label: label.length <= 5 ? label.toUpperCase() : label[0]!.toUpperCase() + label.slice(1), ...(host === 'imap.gmail.com' ? { note: 'gmailSource' as const } : {}) };
 }
