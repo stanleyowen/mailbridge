@@ -4,11 +4,12 @@ Brings mail from any IMAP mailbox into Gmail, around the clock.
 
 Google limits unapproved apps to 100 people. Everyone else can join the waitlist or run their own copy: see [deploy/README.md](deploy/README.md).
 
-**Status: early.** Sign-ups are closed until the security review and privacy policy are finished.
+**Status: early.** Sign-ups are closed. The author has reviewed the security; nobody independent has yet.
 
 ## How your password is protected
 - Your browser locks it with a public key before sending it. The website refuses any key other than the one it was built with.
 - Only the worker holds the private key. The api can store locked passwords but has no right to read them.
+- Your browser locks your Google account's ID in with the password. The worker checks it, so even a hacked api can't send your mail to someone else's Gmail.
 - The worker opens your mailbox read-only and can add mail to Gmail, not read or delete it.
 - **What this can't prevent:** the worker must log in for you, so someone with full control of the running server could read active passwords. The same goes for anyone able to change the website's code.
 
@@ -18,7 +19,8 @@ Google limits unapproved apps to 100 people. Everyone else can join the waitlist
 - `apps/api`: accounts, Google sign-in, mailboxes. Can store locked passwords but not read them
 - `apps/web`: the website, English and 繁體中文
 - `apps/admin`: prepares the database
-- `deploy/`: containers and network guards for one server
+- `apps/monitor`: tells the operator on Discord when something is wrong
+- `deploy/`: containers, network guards and backups for one server
 - `dev/`: throwaway Postgres and Dovecot for tests, a load test, and `google-proof.ts` to try real Gmail
 
 ## Rules that must not be broken
