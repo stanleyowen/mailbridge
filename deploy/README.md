@@ -35,7 +35,7 @@ If an update adds a secret, run `./setup.sh` in the server folder before it is d
 ## Alerts
 `monitor` looks once a minute and writes to Discord once per problem: Gmail needs reconnecting (and a day before that), a mailbox needs its password or is stuck, messages that could not be copied, no worker, no recent backup. Only the accounts in `ALERT_ACCOUNTS` are mentioned, never other people's. While the Google project is in Testing keep `GMAIL_ACCESS_DAYS=7`; afterwards set it to `0`.
 
-The server can't report its own outage, so `.github/workflows/uptime.yml` looks from outside once an hour and GitHub emails the owner. GitHub switches scheduled checks off after 60 days without activity in a public repository.
+The server can't report its own outage. That needs a check from outside. GitHub Actions doesn't work for it here: on 2026-12-28 the live site answered GitHub's servers with 403, most likely Cloudflare's bot protection.
 
 ## Backups
 `backup` dumps the database once a day into `data/backups`, restores each dump into a scratch database, and keeps it only if that worked. Dumps are deleted after 7 days, as the privacy policy says.
