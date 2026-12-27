@@ -1,0 +1,20 @@
+# Netlify builds the website from this repository. Security headers are written
+# to dist/_headers at build time (apps/web/vite.config.ts).
+[build]
+  command = "npm run build:web"
+  publish = "apps/web/dist"
+  # A commit that doesn't touch the website doesn't need a new build.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- apps/web packages/core package-lock.json netlify.toml"
+
+[build.environment]
+  NODE_VERSION = "26"
+  NPM_FLAGS = "--no-audit --no-fund"
+  VITE_API_URL = "https://mailbridge-api.stanleyowen.com"
+  # SHA-256 of the server's public key, printed by deploy/setup.sh. The page
+  # refuses to send a password locked with any other key. Both values are public.
+  VITE_KEY_PIN = "9X/GK4MjV1SJ5qwgh2tFNOUPNFejRxXqZQuAPbG3+Ys="
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
