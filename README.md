@@ -1,0 +1,53 @@
+# Mailbridge
+
+Brings mail from any IMAP mailbox into Gmail, around the clock.
+
+Google limits unapproved apps to 100 people. Everyone else can join the waitlist or run their own copy: see [deploy/README.md](deploy/README.md).
+
+**Status: early.** Sign-ups are closed until the security review and privacy policy are finished.
+
+## How your password is protected
+- Your browser locks it with a public key before sending it. The website refuses any key other than the one it was built with.
+- Only the worker holds the private key. The api can store locked passwords but has no right to read them.
+- The worker opens your mailbox read-only and can add mail to Gmail, not read or delete it.
+- **What this can't prevent:** the worker must log in for you, so someone with full control of the running server could read active passwords. The same goes for anyone able to change the website's code.
+
+## Layout
+- `packages/core`: sealed secrets, network checks, input validation, database schema
+- `apps/worker`: the sync engine. The only part that can unlock passwords
+- `apps/api`: accounts, Google sign-in, mailboxes. Can store locked passwords but not read them
+- `apps/web`: the website, English and 繁體中文
+- `apps/admin`: prepares the database
+- `deploy/`: containers and network guards for one server
+- `dev/`: throwaway Postgres and Dovecot for tests, a load test, and `google-proof.ts` to try real Gmail
+
+## Rules that must not be broken
+- **Never lose mail.** Record a message as in flight before sending it. Treat it as deleted at the source only when the live server confirms it: after a disconnect, ImapFlow can answer "nothing" instead of failing.
+- **Never change the source mailbox.** `source.ts` opens it read-only and has no way to write.
+- **Never store or log** passwords, server replies, subjects, senders or bodies. Errors are short fixed codes.
+- **Never connect to an address** that `net-guard.ts` has not checked.
+- **Running it costs nothing.** No paid services. The key that unlocks passwords is a file on the server, so it must stay out of the database, its backups and the api.
+
+## Gmail, as tested on 2026-12-28
+- An import takes about 2 seconds; 8 at once took 2.7 seconds in total; 20 MB took 6 seconds.
+- The same message sent twice within seconds was kept once. Not relied on.
+- An import that names a deleted label is refused, so the worker makes the label again and retries.
+- A standard spam-test phrase was not caught.
+- While the Google project is in Testing, permission ends after 7 days.
+
+## Development
+Needs Node 22.17+ and Docker.
+```
+npm ci
+npm run typecheck
+npm run test:unit
+npm run dev:up            # Postgres and Dovecot, loopback only
+npm run test:integration
+npm run load -- 300       # memory and delivery time for 300 mailboxes
+npm run site              # api and worker with a stand-in Google, then:
+npm run dev -w @mailbridge/web
+npm run dev:down          # deletes the test data
+```
+
+## Licence
+AGPL-3.0. If you run a changed version for other people, share your changes.
