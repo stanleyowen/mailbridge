@@ -12,7 +12,7 @@ const en = {
   factPasswordTitle: 'Your password is locked in your browser', factPassword: 'Only the program that fetches your mail can unlock it. It is never shown again, not even to you.',
   factGmailTitle: 'We can add to Gmail, not read it', factGmail: 'The permission you give covers adding mail and labels. It can’t open or delete anything already there.',
   factSourceTitle: 'Your old mailbox stays as it is', factSource: 'It is opened read-only. Nothing is deleted, moved or marked as read.',
-  privacy: 'Privacy', source: 'Source code', language: '繁體中文', back: 'Back',
+  terms: 'Terms', renew: 'Renew Gmail connection', privacy: 'Privacy', source: 'Source code', language: '繁體中文', back: 'Back',
   signOut: 'Sign out', signOutAll: 'Sign out everywhere', account: 'Account', exportData: 'Download my data', deleteAccount: 'Delete account',
   deleteAccountTitle: 'Delete your account?', deleteAccountText: 'Your mailboxes, saved passwords and settings are removed now, and Mailbridge gives up its Gmail access. Mail already copied stays in Gmail.',
   cancel: 'Cancel', save: 'Save', close: 'Close',
@@ -33,7 +33,7 @@ const en = {
   problem_link_expired: 'That sign-in took too long. Please try again.', problem_not_allowed: 'Google sign-in was cancelled.', problem_google_failed: 'Google didn’t complete the sign-in. Please try again.', problem_signed_out: 'You were signed out. Please sign in again.',
   problem_wrong_account: 'Please choose the same Google account you signed in with. Mail only goes to that account.', problem_permission_missing: 'Both Gmail permissions are needed. Please try again and tick both boxes.', problem_waitlist: 'Someone else took the last place. You’re on the waitlist.', problem_too_many_tries: 'Too many tries. Please wait a while.', problem_signups_closed: 'Sign-ups aren’t open yet.',
   err_offline: 'Can’t reach Mailbridge. Check your connection and try again.', err_too_many: 'You can add up to 3 mailboxes.', err_gmail_not_connected: 'Connect Gmail first.', err_invalid_label: 'Gmail doesn’t allow that label name.', err_invalid_name: 'Please enter a shorter name.', err_key_mismatch: 'Your password was not sent: the security key doesn’t match this site. Please tell us.', err_unknown: 'Something went wrong. Please try again.', err_invalid_server: 'That isn’t a valid server name.',
-  mb_login: 'The server refused this username or password.', mb_server_not_found: 'This mail server can’t be found. Check its name.', mb_server_not_allowed: 'This server address can’t be used.', mb_bad_certificate: 'This server’s security certificate isn’t valid, so we didn’t send the password.', mb_gmail_label_refused: 'Gmail refused the label. Choose another name.', mb_other: 'The connection failed. We keep trying, and nothing is lost.',
+  mb_login: 'The server refused this username or password.', mb_server_not_found: 'This mail server can’t be found. Check its name.', mb_server_not_allowed: 'This server address can’t be used.', mb_bad_certificate: 'This server’s security certificate isn’t valid, so we didn’t send the password.', mb_gmail_label_refused: 'Gmail refused the label. Choose another name.', mb_gmail_account_mismatch: 'Gmail is connected to a different account than when you added this mailbox. Mail is on hold to protect it. Please tell us.', mb_other: 'The connection failed. We keep trying, and nothing is lost.',
 };
 export type Key = keyof typeof en;
 
@@ -48,7 +48,7 @@ const zh: Record<Key, string> = {
   factPasswordTitle: '密碼在您的瀏覽器中就已加密', factPassword: '只有負責收信的程式能解開。儲存後不會再顯示，連您自己也看不到。',
   factGmailTitle: '只能新增信件，不能讀取', factGmail: '您授予的權限只有新增信件和標籤，無法開啟或刪除 Gmail 裡原有的內容。',
   factSourceTitle: '原本的信箱不會變動', factSource: '我們以唯讀方式開啟，不會刪除、移動信件，也不會標示為已讀。',
-  privacy: '隱私權', source: '原始碼', language: 'English', back: '返回',
+  terms: '服務條款', renew: '更新 Gmail 連結', privacy: '隱私權', source: '原始碼', language: 'English', back: '返回',
   signOut: '登出', signOutAll: '登出所有裝置', account: '帳號', exportData: '下載我的資料', deleteAccount: '刪除帳號',
   deleteAccountTitle: '要刪除帳號嗎？', deleteAccountText: '您的信箱設定和已儲存的密碼會立即刪除，Mailbridge 也會放棄 Gmail 存取權。已複製的信件會留在 Gmail。',
   cancel: '取消', save: '儲存', close: '關閉',
@@ -69,7 +69,7 @@ const zh: Record<Key, string> = {
   problem_link_expired: '登入逾時，請再試一次。', problem_not_allowed: '已取消 Google 登入。', problem_google_failed: 'Google 未完成登入，請再試一次。', problem_signed_out: '您已登出，請重新登入。',
   problem_wrong_account: '請選擇登入時使用的同一個 Google 帳戶，信件只會送到該帳戶。', problem_permission_missing: '需要兩項 Gmail 權限，請再試一次並全部勾選。', problem_waitlist: '最後一個名額剛被使用，您已加入候補名單。', problem_too_many_tries: '嘗試次數過多，請稍後再試。', problem_signups_closed: '目前尚未開放註冊。',
   err_offline: '無法連線到 Mailbridge，請檢查網路後再試。', err_too_many: '最多可新增 3 個信箱。', err_gmail_not_connected: '請先連結 Gmail。', err_invalid_label: 'Gmail 不允許這個標籤名稱。', err_invalid_name: '請輸入較短的名稱。', err_key_mismatch: '密碼未送出：安全金鑰與本網站不符，請通知我們。', err_unknown: '發生錯誤，請再試一次。', err_invalid_server: '伺服器名稱無效。',
-  mb_login: '伺服器拒絕了這組使用者名稱或密碼。', mb_server_not_found: '找不到這個郵件伺服器，請檢查名稱。', mb_server_not_allowed: '無法使用這個伺服器地址。', mb_bad_certificate: '這個伺服器的安全憑證無效，因此沒有送出密碼。', mb_gmail_label_refused: 'Gmail 拒絕了這個標籤，請換個名稱。', mb_other: '連線失敗。我們會持續重試，信件不會遺失。',
+  mb_login: '伺服器拒絕了這組使用者名稱或密碼。', mb_server_not_found: '找不到這個郵件伺服器，請檢查名稱。', mb_server_not_allowed: '無法使用這個伺服器地址。', mb_bad_certificate: '這個伺服器的安全憑證無效，因此沒有送出密碼。', mb_gmail_label_refused: 'Gmail 拒絕了這個標籤，請換個名稱。', mb_gmail_account_mismatch: '目前連結的 Gmail 帳戶與新增信箱時不同。為了保護您的信件，已暫停傳送，請通知我們。', mb_other: '連線失敗。我們會持續重試，信件不會遺失。',
 };
 
 export type Lang = 'en' | 'zh-TW';

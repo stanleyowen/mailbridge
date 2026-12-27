@@ -39,10 +39,7 @@ function Mailbox({ box, me, open, refresh }: { box: Box; me: Me; open: (o: Open)
 
 function GmailCard({ me, refresh }: { me: Me; refresh: () => Promise<unknown> }) {
   const { t } = useWords(); const { busy, error, run } = useAction();
-  const connect = () => run(async () => {
-    const r = await call<{ url?: string }>('POST', '/api/gmail/connect');
-    if (r.url) location.assign(r.url); else await refresh();
-  });
+  const connect = () => run(() => connectGmail(refresh));
   const [title, text, button] = me.gmail === 'waitlist' ? ['waitTitle', 'waitText', 'waitRetry'] as const : me.gmail === 'revoked' ? ['revokedTitle', 'revokedText', 'reconnect'] as const : ['gmailTitle', 'gmailText', 'gmailButton'] as const;
   return (
     <section className="connect" aria-labelledby="gmail-title">
@@ -53,6 +50,12 @@ function GmailCard({ me, refresh }: { me: Me; refresh: () => Promise<unknown> })
       <button className="primary" disabled={busy} onClick={connect}>{t(button)}</button>
     </section>
   );
+}
+
+/** Goes to Google to connect, or learns that there is no place yet. */
+async function connectGmail(refresh: () => Promise<unknown>) {
+  const r = await call<{ url?: string }>('POST', '/api/gmail/connect');
+  if (r.url) location.assign(r.url); else await refresh();
 }
 
 export function Dashboard({ me, refresh, onLeave }: { me: Me; refresh: () => Promise<unknown>; onLeave: () => void }) {
@@ -82,6 +85,7 @@ export function Dashboard({ me, refresh, onLeave }: { me: Me; refresh: () => Pro
         <p className="muted">{connected ? t('connectedTo', { email: me.email }) : me.email}</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
+          {connected && <button onClick={() => run(() => connectGmail(refresh))}>{t('renew')}</button>}
           <button onClick={() => leave(false)}>{t('signOut')}</button>
           <button onClick={() => leave(true)}>{t('signOutAll')}</button>
           <button onClick={download}>{t('exportData')}</button>

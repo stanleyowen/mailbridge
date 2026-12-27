@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { API, ApiError, call, type Me } from './api.ts';
 import { Dashboard } from './Dashboard.tsx';
 import { firstLang, isKey, translator, useWords, Words, type Key, type Lang } from './i18n.ts';
-import { Privacy } from './Privacy.tsx';
+import { Policy } from './Policy.tsx';
 import { errorText } from './ui.tsx';
 
 const SOURCE = 'https://github.com/stanleyowen/mailbridge';
@@ -51,14 +51,15 @@ export function App() {
   const [status, setStatus] = useState<{ signupsOpen: boolean; placesLeft: boolean } | null>(null);
   const [problem, setProblem] = useState<Key | null>(takeProblem);
   const [failure, setFailure] = useState<unknown>(null);
-  const privacy = location.pathname === '/privacy';
+  const path = location.pathname.replace(/\/$/, '');
+  const policy = path === '/privacy' ? 'privacy' : path === '/terms' ? 'terms' : null;
 
   const refresh = useCallback(async () => {
     try { setMe(await call<Me>('GET', '/api/me')); setFailure(null); } catch (e) {
       if (e instanceof ApiError && e.status === 401) { setMe(null); setFailure(null); } else { setFailure(e); setMe((old) => old ?? null); }
     }
   }, []);
-  useEffect(() => { if (!privacy) void refresh(); }, [refresh, privacy]);
+  useEffect(() => { if (!policy) void refresh(); }, [refresh, policy]);
   useEffect(() => { if (me === null) call<typeof status>('GET', '/api/status').then(setStatus, () => {}); }, [me]);
   // Quickly while a login is being tried, slowly otherwise, not at all in the background.
   const waiting = !!me?.mailboxes.some((b) => b.state === 'active' && !b.checkedAt && !b.error);
@@ -77,9 +78,9 @@ export function App() {
       <header className="top"><a className="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28" />Mailbridge</a>
         <button className="quiet" lang={lang === 'en' ? 'zh-TW' : 'en'} onClick={() => setLang(lang === 'en' ? 'zh-TW' : 'en')}>{t('language')}</button></header>
       {problem && <div className="banner" role="alert"><p>{t(problem)}</p><button className="icon" aria-label={t('close')} onClick={() => setProblem(null)}>×</button></div>}
-      {failure !== null && !privacy && <div className="banner" role="alert"><p>{errorText(failure, t)}</p></div>}
-      {privacy ? <Privacy /> : me === undefined ? <main className="loading" aria-busy="true" /> : me ? <Dashboard me={me} refresh={refresh} onLeave={() => setMe(null)} /> : <Landing status={status} />}
-      <footer className="bottom"><a href="/privacy">{t('privacy')}</a><a href={SOURCE} rel="noreferrer">{t('source')}</a></footer>
+      {failure !== null && !policy && <div className="banner" role="alert"><p>{errorText(failure, t)}</p></div>}
+      {policy ? <Policy which={policy} /> : me === undefined ? <main className="loading" aria-busy="true" /> : me ? <Dashboard me={me} refresh={refresh} onLeave={() => setMe(null)} /> : <Landing status={status} />}
+      <footer className="bottom"><a href="/privacy">{t('privacy')}</a><a href="/terms">{t('terms')}</a><a href={SOURCE} rel="noreferrer">{t('source')}</a></footer>
     </Words>
   );
 }

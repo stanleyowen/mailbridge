@@ -7,7 +7,7 @@ export interface Box {
   id: string; name: string; label: string | null; state: 'active' | 'paused' | 'needs_password'; error: string | null;
   checkedAt: string | null; delivered: number; failed: number; createdAt: string;
 }
-export interface Me { id: string; email: string; gmail: 'none' | 'waitlist' | 'connected' | 'revoked'; sealing: { keyId: string; publicKey: string }; mailboxes: Box[] }
+export interface Me { id: string; googleId: string; email: string; gmail: 'none' | 'waitlist' | 'connected' | 'revoked'; sealing: { keyId: string; publicKey: string }; mailboxes: Box[] }
 
 export class ApiError extends Error {
   readonly status: number;
@@ -36,5 +36,5 @@ export async function lock(me: Me, secret: { host: string; username: string; pas
     if (hash !== PIN) throw new ApiError(0, 'key_mismatch');
   }
   const key = await importSealingKey(me.sealing.keyId, me.sealing.publicKey);
-  return seal(key, { purpose: 'mailbox', userId: me.id }, { host: secret.host, port: 993, username: secret.username, password: secret.password });
+  return seal(key, { purpose: 'mailbox', userId: me.id }, { host: secret.host, port: 993, username: secret.username, password: secret.password, gmailSub: me.googleId });
 }
