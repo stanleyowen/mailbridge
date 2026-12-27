@@ -1,18 +1,20 @@
 /**
  * The only part that logs in as the database owner. Updates the schema and the
- * two limited logins, says it is ready, then holds nothing open.
+ * three limited logins, says it is ready, then holds nothing open.
  */
 import { writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { log, secret, setting } from '@mailbridge/core/config';
+import { log, quietCrashes, secret, setting } from '@mailbridge/core/config';
 import { createPool, migrate } from '@mailbridge/core/db';
 
+quietCrashes();
 const pool = createPool(secret('DATABASE_URL'), 1);
 for (let tries = 1; ; tries++) {
   try { await pool.query('SELECT 1'); break; } catch (e) { if (tries >= 30) throw e; await sleep(1000); }
 }
 const applied = await migrate(pool);
-for (const role of ['mailbridge_api', 'mailbridge_worker']) {
+for (const name of applied) log('migrated', { name });
+for (const role of ['mailbridge_api', 'mailbridge_worker', 'mailbridge_monitor']) {
   // ALTER ROLE takes no parameters, so let the server do the quoting.
   const { rows } = await pool.query(`SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', $1::text, $2::text) AS sql`, [role, secret(`${role.toUpperCase()}_PASSWORD`)]);
   await pool.query(rows[0].sql);
