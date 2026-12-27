@@ -25,9 +25,10 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
   }
 
   return {
-    async status(): Promise<{ signupsOpen: boolean; placesLeft: boolean }> {
+    async status(): Promise<{ signupsOpen: boolean; placesLeft: boolean; delivering: boolean }> {
       return (await pool.query(`SELECT signups_open AS "signupsOpen", gmail_places IS NULL OR gmail_places_used +
-        (SELECT count(*) FROM users WHERE gmail_place = 'held' AND place_held_until > now()) < gmail_places AS "placesLeft" FROM service`)).rows[0];
+        (SELECT count(*) FROM users WHERE gmail_place = 'held' AND place_held_until > now()) < gmail_places AS "placesLeft",
+        EXISTS (SELECT FROM workers WHERE expires_at > now()) AS delivering FROM service`)).rows[0];
     },
 
     /** False once `max` is passed within the window. Shared by every copy of the api. */

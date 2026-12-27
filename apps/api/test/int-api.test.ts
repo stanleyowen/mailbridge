@@ -24,11 +24,11 @@ const log = (e: string, f?: object) => { logs.push(`${e} ${JSON.stringify(f ?? {
 before(async () => {
   [db, g] = await Promise.all([createDb(), fakeGoogle()]);
   apiPool = createPool(db.apiUrl, 10); workerPool = createPool(db.workerUrl, 10);
-  app = buildServer({ origin: ORIGIN, apiOrigin: API, earlyAccess: new Set(['early@gmail.example']), log, sealingKey, sealingKeyPem: 'PEM', clientIpHeader: 'cf-connecting-ip', store: createApiStore(apiPool, randomBytes(32)),
+  app = buildServer({ origin: ORIGIN, apiOrigin: API, earlyAccess: new Set(['early@gmail.example']), log, sealingKey, sealingKeyPem: 'PEM', clientIpHeader: 'cf-connecting-ip', perMinute: 100, store: createApiStore(apiPool, randomBytes(32)),
     google: createGoogle({ clientId: 'client', clientSecret: 's', redirectUri: `${API}/callback`, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke` }) });
   const store = createStore(workerPool, { retrySpeedup: 600 });
-  const gmail = createGmail({ clientId: 'c', clientSecret: 's', apiUrl: g.url, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke` });
-  worker = createWorker({ store, log, engine: createEngine({ store, gmail, hashKey: Buffer.alloc(32) }), revoke: gmail.revoke, open: createSourceOpener(await dovecotSource()),
+  const gmail = createGmail({ clientId: 'c', clientSecret: 's', userInfoUrl: `${g.url}/userinfo`, apiUrl: g.url, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke` });
+  worker = createWorker({ store, log, engine: createEngine({ store, gmail, hashKey: Buffer.alloc(32) }), gmail, open: createSourceOpener(await dovecotSource()),
     unwrapper: await unwrapperFrom(PRIVATE_KEY), tickMs: 50, pollSeconds: 1, pushWaitMs: 300, revokeMs: 100, perHost: 100 });
   await worker.start();
 });
@@ -59,7 +59,7 @@ async function member() {
   const who = person(); const b = browser();
   assert.equal(await b.signIn(who), null); assert.equal(await b.connect(who), null);
   const id = (await b.call('GET', '/api/me')).json().id as string;
-  const box = (password = IMAP.password, username = `u${randomUUID()}`) => seal(sealingKey, { purpose: 'mailbox', userId: id }, { host: 'imap.mailbridge-tests.com', port: 993, username, password });
+  const box = (password = IMAP.password, username = `u${randomUUID()}`) => seal(sealingKey, { purpose: 'mailbox', userId: id }, { host: 'imap.mailbridge-tests.com', port: 993, username, password, gmailSub: who.sub });
   const boxes = async () => (await b.call('GET', '/api/me')).json().mailboxes as { id: string; state: string; error: string | null; checkedAt: string | null; delivered: number }[];
   return { ...b, who, id, box, boxes };
 }
@@ -198,6 +198,25 @@ test('cookies, headers, old sessions and signing out', async () => {
   b.jar.set('__Host-session', token); assert.equal((await b.call('GET', '/api/me')).status, 401);
   await other.signIn(who); await db.admin.query(`UPDATE sessions SET expires_at = now()`);
   assert.equal((await other.call('GET', '/api/me')).status, 401);
+});
+
+test('mail cannot be sent to another Gmail account, even by a hacked api', async () => {
+  const [victim, attacker] = await Promise.all([member(), member()]); const username = `u${randomUUID()}`;
+  const { id } = (await victim.call('POST', '/api/mailboxes', { sealed: await victim.box(undefined, username), name: 'x' })).json();
+  await until('checked', async () => (await victim.boxes())[0]!.checkedAt !== null);
+  // Everything the api is able to do: lock the attacker's permission under the victim's name.
+  const swapped = await seal(sealingKey, { purpose: 'gmail-token', userId: victim.id }, { refreshToken: `rt-${attacker.who.sub}` });
+  await apiPool.query('UPDATE gmail_credentials SET sealed = $2 WHERE user_id = $1', [victim.id, swapped]);
+  await apiPool.query('UPDATE mailboxes SET secret_version = secret_version + 1, next_check_at = now() WHERE id = $1', [id]);
+  const c = await imapClient(username); await c.append('INBOX', mail('private')); c.close();
+  await until('noticed', async () => (await victim.boxes())[0]!.error === 'gmail_account_mismatch');
+  assert.ok(!g.imports.some((i) => i.token === `rt-${attacker.who.sub}`));
+});
+
+test('a flood from one network is cut off', async () => {
+  const b = browser('203.0.113.9'); const codes = await Promise.all(Array.from({ length: 105 }, () => b.call('GET', '/api/status')));
+  assert.deepEqual([codes.filter((r) => r.status === 200).length, codes.filter((r) => r.status === 429).length], [100, 5]);
+  assert.equal((await browser().call('GET', '/api/status')).status, 200);
 });
 
 test('only the site itself may read answers', async () => {

@@ -18,6 +18,8 @@ export interface ServerOptions {
   /** Header with the visitor's address. Only set this behind a proxy that always overwrites it. */
   clientIpHeader?: string;
   log?: (event: string, fields?: Record<string, string | number>) => void;
+  /** Requests a minute from one network. */
+  perMinute?: number;
 }
 
 const HOUR = 3600;
@@ -82,12 +84,20 @@ export function buildServer(o: ServerOptions): FastifyInstance {
     return v;
   };
 
+  // A cheap first limit, kept in memory so a flood never reaches the database.
+  const recent = new Map<string, number>();
+  const minute = setInterval(() => recent.clear(), 60_000).unref();
+  app.addHook('onClose', async () => clearInterval(minute));
+
   app.addHook('onRequest', async (req, reply) => {
     reply.headers({
       'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-site',
       'access-control-allow-origin': o.origin, 'access-control-allow-credentials': 'true', vary: 'origin', ...(secure ? { 'strict-transport-security': 'max-age=31536000' } : {}),
     });
+    const from = network(req); const n = (recent.get(from) ?? 0) + 1;
+    if (recent.size < 100_000 || recent.has(from)) recent.set(from, n);
+    if (n > (o.perMinute ?? 300)) throw new HttpError(429, 'too_many_tries');
     // Other sites can make a browser send requests here, but can't fake this header.
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== o.origin) throw new HttpError(403, 'wrong_origin');
   });
@@ -121,6 +131,8 @@ export function buildServer(o: ServerOptions): FastifyInstance {
     const back = (problem?: string) => reply.redirect(`${o.origin}/${problem ? `?problem=${problem}` : ''}`);
     if (!state || !nonce || !verifier || typeof q.state !== 'string' || !same(q.state, state)) return back('link_expired');
     setCookie(reply, FLOW, '', 0);
+    // The cookie proves nothing about who sent it, and each code costs us a request to Google.
+    if (!await store.allow('callback', network(req), 60, 600)) return back('too_many_tries');
     if (typeof q.code !== 'string') return back('not_allowed');
     let who;
     try { who = await google.exchange(q.code, verifier, nonce); } catch { return back('google_failed'); }
@@ -165,7 +177,7 @@ export function buildServer(o: ServerOptions): FastifyInstance {
   app.get('/api/health', async () => { await store.status(); return { ok: true }; });
   app.get('/api/me', async (req) => {
     const user = await signedIn(req);
-    return { id: user.id, email: user.email, gmail: user.gmail_state, sealing: { keyId: o.sealingKey.keyId, publicKey: o.sealingKeyPem }, mailboxes: await store.mailboxes(user.id) };
+    return { id: user.id, googleId: user.google_sub, email: user.email, gmail: user.gmail_state, sealing: { keyId: o.sealingKey.keyId, publicKey: o.sealingKeyPem }, mailboxes: await store.mailboxes(user.id) };
   });
   app.get('/api/export', async (req, reply) => {
     const user = await signedIn(req);

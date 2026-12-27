@@ -29,6 +29,7 @@ export async function fakeGoogle(autoApprove?: Person) {
         return json(200, { access_token: 'a', scope: c.scopes.join(' '), id_token: `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`, ...(c.scopes.length > 2 ? { refresh_token: `rt-${c.who.sub}` } : {}) });
       }
       if (req.url === '/token') return g.revoked.includes(form.get('refresh_token')!) ? json(400, { error: 'invalid_grant' }) : json(200, { access_token: form.get('refresh_token'), expires_in: 3600 });
+      if (req.url === '/userinfo') return json(200, { sub: req.headers.authorization!.slice('Bearer rt-'.length) });
       if (req.url === '/revoke') { g.revoked.push(form.get('token')!); return json(200, {}); }
       if (req.url?.endsWith('/labels')) {
         if (req.method === 'GET') return json(200, { labels: g.labels });

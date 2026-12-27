@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { log, secret, secretBytes, setting } from '@mailbridge/core/config';
+import { log, quietCrashes, secret, secretBytes, setting } from '@mailbridge/core/config';
 import { createPool } from '@mailbridge/core/db';
 import { importSealingKey } from '@mailbridge/core/seal';
 import { createGoogle } from './google.ts';
 import { buildServer } from './server.ts';
 import { createApiStore } from './store.ts';
 
+quietCrashes();
 const origin = setting('ORIGIN');
 const apiOrigin = setting('API_ORIGIN');
 const early = (process.env.EARLY_ACCESS ?? '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
