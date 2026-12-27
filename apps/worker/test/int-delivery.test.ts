@@ -15,7 +15,7 @@ before(async () => {
   db = await createDb(); gmail = await fakeGmail(); pool = createPool(db.workerUrl);
   const store = createStore(pool);
   worker = createWorker({
-    revoke: async () => {}, store, engine: createEngine({ store, hashKey: Buffer.alloc(32), gmail: createGmail({ clientId: 'c', clientSecret: 's', apiUrl: gmail.url, tokenUrl: `${gmail.url}/token` }) }),
+    gmail: { owner: async () => '', revoke: async () => {} }, store, engine: createEngine({ store, hashKey: Buffer.alloc(32), gmail: createGmail({ clientId: 'c', clientSecret: 's', apiUrl: gmail.url, tokenUrl: `${gmail.url}/token` }) }),
     open: createSourceOpener(await dovecotSource()), unwrapper: await unwrapperFrom(PRIVATE_KEY), tickMs: 50, log: (e, f) => logs.push(`${e} ${JSON.stringify(f)}`),
   });
   await worker.start();

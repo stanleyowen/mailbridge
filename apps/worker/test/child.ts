@@ -13,7 +13,7 @@ const gmail = createGmail({ clientId: 'c', clientSecret: 's', apiUrl: e.GMAIL!, 
 const worker = createWorker({
   store, engine: createEngine({ store, gmail, hashKey: Buffer.alloc(32, 1), deliveryTimeoutMs: 3000 }), open: createSourceOpener(await dovecotSource()),
   log: (ev, f) => { if (ev !== 'copied') console.log(`#   ${ev} ${JSON.stringify(f)}`); },
-  revoke: gmail.revoke, unwrapper: await unwrapperFrom(e.KEY!), heartbeatMs: 700, tickMs: 100, pollSeconds: 1, pushWaitMs: 1000, perHost: Number(e.PER_HOST ?? 200), concurrency: 1000,
+  gmail, unwrapper: await unwrapperFrom(e.KEY!), heartbeatMs: 700, tickMs: 100, pollSeconds: 1, pushWaitMs: 1000, perHost: Number(e.PER_HOST ?? 200), concurrency: 1000,
 });
 process.on('SIGTERM', () => void worker.stop().then(() => process.exit(0)));
 await worker.start();

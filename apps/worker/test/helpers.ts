@@ -19,7 +19,7 @@ export async function createDb() {
   await migrate(admin);
   const as = (role: string) => `${PG}/${name}?options=${encodeURIComponent(`-c role=${role}`)}`;
   return {
-    admin, workerUrl: as('mailbridge_worker'), apiUrl: as('mailbridge_api'),
+    admin, workerUrl: as('mailbridge_worker'), apiUrl: as('mailbridge_api'), monitorUrl: as('mailbridge_monitor'),
     async drop() { await admin.end(); await root.query(`DROP DATABASE ${name} WITH (FORCE)`); await root.end(); },
   };
 }

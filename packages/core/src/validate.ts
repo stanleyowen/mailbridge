@@ -2,7 +2,9 @@
 import { checkHostname } from './net-guard.ts';
 
 export const IMAP_PORT = 993;
-export interface MailboxSecret { host: string; port: typeof IMAP_PORT; username: string; password: string }
+export interface MailboxSecret { host: string; port: typeof IMAP_PORT; username: string; password: string;
+  /** Google's ID for the only account this mail may go to. Locked in with the password, so the api can't change it. */
+  gmailSub?: string }
 export interface GmailSecret { refreshToken: string }
 
 export class ValidationError extends Error {}
@@ -14,7 +16,8 @@ export function parseMailboxSecret(v: unknown): MailboxSecret {
   const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
   if (!isText(o.host, 253) || !isText(o.username, 320) || !isText(o.password, 512)) throw new ValidationError('invalid mailbox details');
   if (o.port !== IMAP_PORT) throw new ValidationError('only port 993 is supported');
-  return { host: checkHostname(o.host), port: IMAP_PORT, username: o.username, password: o.password };
+  if (o.gmailSub !== undefined && !isText(o.gmailSub, 255)) throw new ValidationError('invalid mailbox details');
+  return { host: checkHostname(o.host), port: IMAP_PORT, username: o.username, password: o.password, ...(o.gmailSub === undefined ? {} : { gmailSub: o.gmailSub }) };
 }
 
 export function parseGmailSecret(v: unknown): GmailSecret {

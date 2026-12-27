@@ -7,13 +7,15 @@ export interface Gmail {
   deliver(userId: string, refreshToken: string, message: OutgoingMessage, signal: AbortSignal): Promise<void>;
   /** The id of the label with this name, creating it if needed. */
   ensureLabel(userId: string, refreshToken: string, name: string, signal: AbortSignal): Promise<string>;
+  /** Google's ID of the account this permission belongs to. */
+  owner(userId: string, refreshToken: string, signal: AbortSignal): Promise<string>;
   /** Hands the permission back to Google. */
   revoke(refreshToken: string): Promise<void>;
 }
 
 export interface GmailOptions {
   clientId: string; clientSecret: string;
-  apiUrl?: string; tokenUrl?: string; revokeUrl?: string; fetch?: typeof fetch;
+  apiUrl?: string; tokenUrl?: string; revokeUrl?: string; userInfoUrl?: string; fetch?: typeof fetch;
 }
 
 const RATE_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded', 'backendError']);
@@ -51,6 +53,16 @@ export function createGmail(o: GmailOptions): Gmail {
   }
 
   return {
+    async owner(userId, refreshToken, signal) {
+      const token = await accessToken(userId, refreshToken, signal);
+      const res = await http(o.userInfoUrl ?? 'https://openidconnect.googleapis.com/v1/userinfo', { signal, redirect: 'error', headers: { authorization: `Bearer ${token}` } })
+        .catch(() => { throw new SyncError('service', 'google_unreachable'); });
+      if (res.status === 401) tokens.delete(userId);
+      const { sub } = await res.json().catch(() => ({})) as { sub?: unknown };
+      if (!res.ok || typeof sub !== 'string' || !sub) throw new SyncError('service', 'google_account_unknown');
+      return sub;
+    },
+
     async ensureLabel(userId, refreshToken, name, signal) {
       const token = await accessToken(userId, refreshToken, signal);
       const call = (body?: string) => http(`${api}/gmail/v1/users/me/labels`, {

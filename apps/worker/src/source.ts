@@ -30,6 +30,14 @@ export interface SourceOptions {
   testOverride?: { address: string; port: number; tls: ConnectionOptions };
 }
 
+/**
+ * Anyone can point us at a server they control, so its answers are untrusted.
+ * Messages arrive in 64 KB pieces; nothing we ask for comes near these sizes.
+ * The library's own limits are 1 and 2 GB. No compression: a small answer
+ * could unpack into a huge one.
+ */
+const LIMITS = { maxLiteralSize: 2 ** 20, maxResponseSize: 4 * 2 ** 20, maxResponseTokens: 100_000, disableCompression: true };
+
 export function createSourceOpener(o: SourceOptions = {}): OpenSource {
   return async (secret, signal) => {
     let target: { host: string; address: string };
@@ -42,7 +50,7 @@ export function createSourceOpener(o: SourceOptions = {}): OpenSource {
       host: target.address, servername: target.host, port: o.testOverride?.port ?? secret.port, secure: true,
       auth: { user: secret.username, pass: secret.password },
       tls: { minVersion: 'TLSv1.2', rejectUnauthorized: true, ...o.testOverride?.tls },
-      logger: false, disableAutoIdle: true, connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 120_000,
+      ...LIMITS, logger: false, disableAutoIdle: true, connectionTimeout: 20_000, greetingTimeout: 15_000, socketTimeout: 120_000,
     });
     client.on('error', () => {}); // the failing call reports it
     const abort = () => client.close();

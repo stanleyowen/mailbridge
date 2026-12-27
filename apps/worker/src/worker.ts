@@ -3,12 +3,13 @@ import { openSealed, type KeyUnwrapper } from '@mailbridge/core/seal';
 import { parseGmailSecret, parseMailboxSecret } from '@mailbridge/core/validate';
 import type { Engine } from './engine.ts';
 import { SyncError } from './errors.ts';
+import type { Gmail } from './gmail.ts';
 import type { OpenSource, Source } from './source.ts';
 import { SHARDS, type Lease, type Mailbox, type Store } from './store.ts';
 
 export interface WorkerOptions {
   store: Store; engine: Engine; open: OpenSource; unwrapper: KeyUnwrapper;
-  revoke: (refreshToken: string) => Promise<void>;
+  gmail: Pick<Gmail, 'owner' | 'revoke'>;
   log?: (event: string, fields?: Record<string, string | number>) => void;
   /** Mailboxes handled at once, and connections to any one mail server. */
   concurrency?: number; perHost?: number;
@@ -74,6 +75,8 @@ export function createWorker(o: WorkerOptions) {
       let secret;
       try { secret = parseMailboxSecret(opened); } catch { throw new SyncError('service', 'server_not_allowed'); }
       const { refreshToken } = parseGmailSecret(await openSealed(o.unwrapper, { purpose: 'gmail-token', userId: m.user_id }, sealed.gmail));
+      // The api can store a Gmail permission but must not be able to choose where mail goes.
+      if (secret.gmailSub && secret.gmailSub !== await o.gmail.owner(m.user_id, refreshToken, AbortSignal.any([signal, AbortSignal.timeout(20_000)]))) throw new SyncError('service', 'gmail_account_mismatch');
       const open = hosts.get(secret.host) ?? 0;
       if (open >= perHost) return await store.defer(m, lease, 5 + Math.random() * 10);
       host = secret.host;
@@ -121,7 +124,7 @@ export function createWorker(o: WorkerOptions) {
   async function revokeLeavers() {
     for (let r; !stopping && (r = await store.takeRevocation());) {
       const { refreshToken } = parseGmailSecret(await openSealed(o.unwrapper, { purpose: 'gmail-token', userId: r.user_id }, r.sealed));
-      await o.revoke(refreshToken);
+      await o.gmail.revoke(refreshToken);
       await store.revocationDone(r.user_id);
       log('gmail_revoked');
     }
