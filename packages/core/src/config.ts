@@ -20,5 +20,15 @@ export function secretBytes(name: string): Buffer {
   if (b.length < 32) throw new Error(`${name} is too short`);
   return b;
 }
+/** Node prints the whole error when a program crashes, which could include mail or passwords. Print only its kind. */
+export function quietCrashes(): void {
+  const die = (e: unknown) => {
+    const { name, code } = (e ?? {}) as { name?: unknown; code?: unknown };
+    log('crashed', { kind: String(name ?? typeof e), code: String(code ?? ''), at: (e instanceof Error ? e.stack ?? '' : '').split('\n').find((l) => l.startsWith('    at '))?.trim() ?? '' });
+    process.exit(1);
+  };
+  process.on('uncaughtException', die);
+  process.on('unhandledRejection', die);
+}
 export const log = (event: string, fields: Record<string, string | number> = {}) =>
   void process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), event, ...fields })}\n`);
