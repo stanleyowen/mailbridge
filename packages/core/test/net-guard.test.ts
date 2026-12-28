@@ -26,6 +26,7 @@ test('one private answer is enough to refuse', async () => {
 test('mailbox details', () => {
   const ok = { host: 'mail.a.com', port: 993, username: 'u', password: 'p' };
   assert.deepEqual(parseMailboxSecret({ ...ok, extra: 1 }), ok);
-  for (const bad of [null, {}, { ...ok, port: 143 }, { ...ok, port: '993' }, { ...ok, host: '10.0.0.1' }, { ...ok, username: 'a\r\nb' }, { ...ok, password: '' }, { ...ok, password: 'x'.repeat(513) }])
+  assert.equal(parseMailboxSecret({ ...ok, port: 995 }).port, 995);
+  for (const bad of [null, {}, { ...ok, port: 143 }, { ...ok, port: 110 }, { ...ok, port: '993' }, { ...ok, host: '10.0.0.1' }, { ...ok, username: 'a\r\nb' }, { ...ok, password: '' }, { ...ok, password: 'x'.repeat(513) }])
     assert.throws(() => parseMailboxSecret(bad));
 });

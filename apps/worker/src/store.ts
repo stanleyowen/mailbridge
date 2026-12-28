@@ -1,5 +1,6 @@
 import { transaction, type Client, type Pool } from '@mailbridge/core/db';
 import { SyncError } from './errors.ts';
+import type { Numbering } from './source.ts';
 
 export const SHARDS = 4096;
 export const MAX_ATTEMPTS = 5;
@@ -93,12 +94,49 @@ export function createStore(pool: Pool, { leaseSeconds = 30, sendingSeconds = 18
     async bindSource(m: Mailbox, l: Lease, key: Buffer): Promise<Mailbox> {
       if (m.source_key?.equals(key)) return m;
       return fenced(l, async (c) => {
-        if (m.source_key) await c.query(`DELETE FROM inflight WHERE mailbox_id = $1`, [m.id]);
+        if (m.source_key) {
+          for (const t of ['inflight', 'pop_messages', 'pop_state']) await c.query(`DELETE FROM ${t} WHERE mailbox_id = $1`, [m.id]);
+        }
         const r = await c.query(`UPDATE mailboxes SET source_key = $2,
             uidvalidity = CASE WHEN source_key IS NULL OR uidvalidity IS NULL THEN uidvalidity ELSE 0 END,
             last_uid = CASE WHEN source_key IS NULL THEN last_uid ELSE 0 END
           WHERE id = $1 RETURNING uidvalidity, last_uid`, [m.id, key]);
         return { ...m, ...r.rows[0], source_key: key };
+      });
+    },
+    /**
+     * Gives POP messages the rising numbers the engine needs. `ids` is the complete
+     * list, oldest first as far as we know. A new epoch starts everything over by
+     * date when no known message is left, or when one that was gone is back: then
+     * the server changed its IDs or briefly showed the wrong mailbox. `since` is
+     * the date to start from in that case.
+     */
+    async numberPop(m: Mailbox, l: Lease, since: Date, ids: Buffer[]): Promise<Numbering> {
+      return fenced(l, async (c) => {
+        const { rows: [state] } = await c.query('SELECT epoch, next_n, since, since_up_to FROM pop_state WHERE mailbox_id = $1 FOR UPDATE', [m.id]);
+        await c.query(`DELETE FROM pop_messages WHERE mailbox_id = $1 AND gone_since < now() - interval '30 days'`, [m.id]);
+        const { rows } = await c.query('SELECT uidl_hash, n, gone_since IS NOT NULL AS gone FROM pop_messages WHERE mailbox_id = $1', [m.id]);
+        let known = new Map(rows.map((r) => [(r.uidl_hash as Buffer).toString('hex'), r as { n: number; gone: boolean }]));
+        const hex = ids.map((i) => i.toString('hex'));
+        const here = hex.map((h) => known.get(h)).filter((k) => k !== undefined);
+        const startOver = !state || (ids.length > 0 && known.size > 0 && (here.length === 0 || here.some((k) => k.gone)));
+        const s: { epoch: number; next_n: number; since: Date | null; since_up_to: number } = startOver
+          ? { epoch: (state?.epoch ?? 0) + 1, next_n: 1, since, since_up_to: ids.length } : state;
+        if (startOver) { await c.query('DELETE FROM pop_messages WHERE mailbox_id = $1', [m.id]); known = new Map(); }
+        const fresh = ids.filter((_, i) => !known.has(hex[i]!));
+        const numbers = hex.map((h) => known.get(h)?.n ?? s.next_n++);
+        if (fresh.length) {
+          await c.query('INSERT INTO pop_messages (mailbox_id, uidl_hash, n) SELECT $1, * FROM unnest($2::bytea[], $3::bigint[])',
+            [m.id, fresh, numbers.filter((_, i) => !known.has(hex[i]!))]);
+        }
+        const now = new Set(hex);
+        const gone = rows.filter((r) => !startOver && !r.gone && !now.has((r.uidl_hash as Buffer).toString('hex'))).map((r) => r.uidl_hash);
+        if (gone.length) await c.query('UPDATE pop_messages SET gone_since = now() WHERE mailbox_id = $1 AND uidl_hash = ANY($2)', [m.id, gone]);
+        if (startOver || fresh.length) {
+          await c.query(`INSERT INTO pop_state VALUES ($1, $2, $3, $4, $5) ON CONFLICT (mailbox_id)
+            DO UPDATE SET epoch = excluded.epoch, next_n = excluded.next_n, since = excluded.since, since_up_to = excluded.since_up_to`, [m.id, s.epoch, s.next_n, s.since, s.since_up_to]);
+        }
+        return { epoch: s.epoch, next: s.next_n, numbers, since: s.since, sinceUpTo: s.since_up_to };
       });
     },
     /** Only if the user hasn't picked another label meanwhile. */
