@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { AddMailbox } from './AddMailbox.tsx';
 import { call, type Box, type Me } from './api.ts';
-import { EditForm, MailboxForm } from './Forms.tsx';
-import { ago, useWords, type Key } from './i18n.ts';
-import { Confirm, mailboxError, useAction } from './ui.tsx';
+import { EditForm, PasswordForm } from './Forms.tsx';
+import { ago, useWords, type Key, type T } from './i18n.ts';
+import { guess } from './providers.ts';
+import { Confirm, ErrorLine, Icon, mailboxError, Menu, Tile, useAction } from './ui.tsx';
 
-type Open = { kind: 'add' } | { kind: 'password' | 'edit' | 'remove'; box: Box } | { kind: 'disconnect' | 'delete' } | null;
+type Open = { kind: 'add' } | { kind: 'password' | 'edit' | 'remove'; box: Box } | null;
+const MAX = 3;
 
 function status(b: Box, me: Me): { tone: 'good' | 'wait' | 'bad' | 'off'; key: Key } {
   if (b.state === 'needs_password') return { tone: 'bad', key: 'stPassword' };
@@ -14,91 +17,101 @@ function status(b: Box, me: Me): { tone: 'good' | 'wait' | 'bad' | 'off'; key: K
   return b.checkedAt ? { tone: 'good', key: 'stWorking' } : { tone: 'wait', key: 'stChecking' };
 }
 
+/** The one sentence at the top: does anything need attention? */
+function overview(me: Me, t: T): { text: string; tone: 'good' | 'wait' | 'bad' | 'off' } {
+  const all = me.mailboxes; const locked = all.filter((b) => b.state === 'needs_password').length;
+  if (me.gmail !== 'connected') return { text: t('overGmail'), tone: 'bad' };
+  if (locked) return { text: locked === 1 ? t('overOne') : t('overMany', { n: locked }), tone: 'bad' };
+  const active = all.filter((b) => b.state === 'active');
+  if (!active.length) return { text: t('overPaused'), tone: 'off' };
+  if (active.some((b) => b.error)) return { text: t('overTrouble'), tone: 'wait' };
+  return active.every((b) => b.checkedAt) ? { text: t('overGood'), tone: 'good' } : { text: t('overChecking'), tone: 'wait' };
+}
+
 function Mailbox({ box, me, open, refresh }: { box: Box; me: Me; open: (o: Open) => void; refresh: () => Promise<unknown> }) {
   const { t, lang } = useWords(); const { busy, error, run } = useAction();
   const s = status(box, me);
   const pause = (paused: boolean) => run(async () => { await call('PATCH', `/api/mailboxes/${box.id}`, { paused }); await refresh(); });
   return (
     <li className="mailbox">
-      <div className="mailbox-head"><h3>{box.name}</h3>{box.label && <span className="chip">{box.label}</span>}</div>
-      <p className={`status ${s.tone}`} role="status"><i aria-hidden="true" />{t(s.key)}
-        {s.tone === 'good' && box.checkedAt && <span className="muted"> · {t('stChecked', { time: ago(box.checkedAt, lang) })}</span>}</p>
-      {s.tone === 'bad' && <p className="reason">{mailboxError(box.error ?? 'login_refused', t)}</p>}
-      <p className="muted counts">{t('copied', { n: box.delivered.toLocaleString(lang) })}{box.failed > 0 && <span className="warn"> · {t('failedMail', { n: box.failed })}</span>}</p>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="actions">
-        {box.state === 'needs_password' ? <button className="primary" onClick={() => open({ kind: 'password', box })}>{t('changePassword')}</button> : <>
-          <button disabled={busy} onClick={() => pause(box.state !== 'paused')}>{t(box.state === 'paused' ? 'resume' : 'pause')}</button>
-          <button onClick={() => open({ kind: 'password', box })}>{t('changePassword')}</button></>}
-        <button onClick={() => open({ kind: 'edit', box })}>{t('edit')}</button>
-        <button className="danger-text" onClick={() => open({ kind: 'remove', box })}>{t('remove')}</button>
+      <Tile text={guess(box.name)?.provider?.tile ?? box.name.slice(0, 1).toUpperCase()} />
+      <div className="mailbox-main">
+        <div className="mailbox-head"><h3>{box.name.split(/(?<=@)/).map((part) => <Fragment key={part}>{part}<wbr /></Fragment>)}</h3>{box.label && <span className="chip">{box.label}</span>}</div>
+        <p className={`status ${s.tone}`} role="status"><i aria-hidden="true" />{t(s.key)}{s.tone === 'good' && box.checkedAt && <span>, {t('stChecked', { time: ago(box.checkedAt, lang) })}</span>}</p>
+        {s.tone === 'bad' && <p className="reason">{mailboxError(box.error ?? 'login_refused', t)}</p>}
+        <ErrorLine text={error} />
+      </div>
+      <p className="counts">{t('copied', { n: box.delivered.toLocaleString(lang) })}{box.failed > 0 && <span className="warn">{t('failedMail', { n: box.failed })}</span>}</p>
+      <div className="mailbox-actions">
+        {box.state === 'needs_password' && <button className="primary" onClick={() => open({ kind: 'password', box })}>{t('enterPassword')}</button>}
+        {box.state === 'paused' && <button disabled={busy} onClick={() => pause(false)}>{t('resume')}</button>}
+        <Menu label={t('more', { name: box.name })}>
+          {box.state === 'active' && <button onClick={() => pause(true)}>{t('pause')}</button>}
+          <button onClick={() => open({ kind: 'edit', box })}>{t('edit')}</button>
+          {box.state !== 'needs_password' && <button onClick={() => open({ kind: 'password', box })}>{t('changePassword')}</button>}
+          <button className="danger-text" onClick={() => open({ kind: 'remove', box })}>{t('remove')}</button>
+        </Menu>
       </div>
     </li>
   );
 }
 
-function GmailCard({ me, refresh }: { me: Me; refresh: () => Promise<unknown> }) {
-  const { t } = useWords(); const { busy, error, run } = useAction();
-  const connect = () => run(() => connectGmail(refresh));
-  const [title, text, button] = me.gmail === 'waitlist' ? ['waitTitle', 'waitText', 'waitRetry'] as const : me.gmail === 'revoked' ? ['revokedTitle', 'revokedText', 'reconnect'] as const : ['gmailTitle', 'gmailText', 'gmailButton'] as const;
-  return (
-    <section className="connect" aria-labelledby="gmail-title">
-      <h2 id="gmail-title">{t(title)}</h2>
-      <p>{t(text, { email: me.email })}</p>
-      {me.gmail !== 'waitlist' && <p className="small">{t('gmailUnverified')}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary" disabled={busy} onClick={connect}>{t(button)}</button>
-    </section>
-  );
-}
-
 /** Goes to Google to connect, or learns that there is no place yet. */
-async function connectGmail(refresh: () => Promise<unknown>) {
+export async function connectGmail(refresh: () => Promise<unknown>) {
   const r = await call<{ url?: string }>('POST', '/api/gmail/connect');
   if (r.url) location.assign(r.url); else await refresh();
 }
+function ConnectButton({ text, refresh }: { text: string; refresh: () => Promise<unknown> }) {
+  const { busy, error, run } = useAction();
+  return <><ErrorLine text={error} /><button className="primary" disabled={busy} onClick={() => run(() => connectGmail(refresh))}>{text}</button></>;
+}
 
-export function Dashboard({ me, refresh, onLeave }: { me: Me; refresh: () => Promise<unknown>; onLeave: () => void }) {
-  const { t } = useWords(); const { error, run } = useAction();
-  const [open, setOpen] = useState<Open>(null);
-  const close = () => setOpen(null);
-  const leave = (everywhere: boolean) => run(async () => { await call('POST', '/api/logout', { everywhere }); onLeave(); });
-  const download = () => run(async () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(await call('GET', '/api/export'), null, 2)], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: url, download: 'mailbridge-export.json' }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  });
-  const connected = me.gmail === 'connected';
+function GmailNotice({ me, refresh }: { me: Me; refresh: () => Promise<unknown> }) {
+  const { t } = useWords();
+  const [title, text, button] = me.gmail === 'waitlist' ? ['waitTitle', 'waitText', 'waitRetry'] as const : me.gmail === 'revoked' ? ['revokedTitle', 'revokedText', 'reconnect'] as const : ['offTitle', 'offText', 'reconnect'] as const;
+  return <section className="connect"><h2>{t(title)}</h2><p>{t(text, { email: me.email })}</p><ConnectButton text={t(button)} refresh={refresh} /></section>;
+}
+
+/** The first three things to do. Goes away once a mailbox has been checked. */
+function Setup({ me, onAdd, refresh }: { me: Me; onAdd: () => void; refresh: () => Promise<unknown> }) {
+  const { t } = useWords();
+  const now = me.gmail !== 'connected' ? 0 : me.mailboxes.length === 0 ? 1 : 2;
+  const steps = [
+    { title: t('setGmail'), body: <><p>{t('gmailText', { email: me.email })}</p><p className="small">{t('gmailUnverified')}</p><ConnectButton text={t('gmailButton')} refresh={refresh} /></> },
+    { title: t('setBox'), body: <><p>{t('setBoxText')}</p><button className="primary" onClick={onAdd}>{t('add')}</button></> },
+    { title: t('setFirst'), body: <p>{t('setFirstText')}</p> },
+  ];
   return (
-    <main className="dash">
-      {!connected && <GmailCard me={me} refresh={refresh} />}
-      {(connected || me.mailboxes.length > 0) && <section aria-labelledby="boxes-title">
-        <div className="section-head"><h2 id="boxes-title">{t('mailboxes')}</h2>
-          {connected && me.mailboxes.length > 0 && me.mailboxes.length < 3 && <button className="primary" onClick={() => setOpen({ kind: 'add' })}>{t('add')}</button>}</div>
-        {me.mailboxes.length === 0
-          ? <div className="empty"><h3>{t('none')}</h3><p>{t('noneText')}</p><button className="primary" onClick={() => setOpen({ kind: 'add' })}>{t('add')}</button></div>
-          : <ul className="mailboxes">{me.mailboxes.map((b) => <Mailbox key={b.id} box={b} me={me} open={setOpen} refresh={refresh} />)}</ul>}
-        {me.mailboxes.length >= 3 && <p className="small">{t('max')}</p>}
+    <ol className="setup" aria-label={t('setupLabel')}>
+      {steps.map((s, i) => <li key={s.title} data-state={i < now ? 'done' : i === now ? 'now' : 'later'} aria-current={i === now ? 'step' : undefined}>
+        <span className="mark">{i < now ? <Icon name="check" /> : i + 1}</span><div><h2>{s.title}{i < now && <span className="hidden">, {t('setDone')}</span>}</h2>{i === now && s.body}</div></li>)}
+    </ol>
+  );
+}
+
+export function Dashboard({ me, refresh }: { me: Me; refresh: () => Promise<unknown> }) {
+  const { t } = useWords();
+  const [open, setOpen] = useState<Open>(null);
+  const close = () => setOpen(null); const add = () => setOpen({ kind: 'add' });
+  const boxes = me.mailboxes; const connected = me.gmail === 'connected';
+  const fresh = boxes.every((b) => !b.checkedAt && !b.error && b.state === 'active');
+  const setup = fresh && me.gmail !== 'waitlist' && me.gmail !== 'revoked' && (connected || !boxes.length);
+  const o = overview(me, t);
+  // Problems first; otherwise the order they were added in.
+  const sorted = [...boxes].sort((a, b) => Number(status(b, me).tone === 'bad') - Number(status(a, me).tone === 'bad'));
+  return (
+    <main id="main" tabIndex={-1} className="dash">
+      <div className="overview" data-tone={setup || !boxes.length ? undefined : o.tone}><h1>{setup || !boxes.length ? t('overSetup') : o.text}</h1>{connected && <p>{t('connectedTo', { email: me.email })}</p>}</div>
+      {setup ? <Setup me={me} onAdd={add} refresh={refresh} /> : !connected && <GmailNotice me={me} refresh={refresh} />}
+      {boxes.length > 0 && <section aria-labelledby="boxes-title">
+        <div className="section-head"><h2 id="boxes-title">{t('mailboxes')} <span>{t('count', { n: boxes.length })}</span></h2>{connected && boxes.length < MAX && <button onClick={add}><Icon name="plus" />{t('add')}</button>}</div>
+        <ul className="mailboxes">{sorted.map((b) => <Mailbox key={b.id} box={b} me={me} open={setOpen} refresh={refresh} />)}</ul>
+        {boxes.length >= MAX && <p className="small">{t('max')}</p>}
       </section>}
-      <section className="account" aria-labelledby="account-title">
-        <h2 id="account-title">{t('account')}</h2>
-        <p className="muted">{connected ? t('connectedTo', { email: me.email }) : me.email}</p>
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="actions">
-          {connected && <button onClick={() => run(() => connectGmail(refresh))}>{t('renew')}</button>}
-          <button onClick={() => leave(false)}>{t('signOut')}</button>
-          <button onClick={() => leave(true)}>{t('signOutAll')}</button>
-          <button onClick={download}>{t('exportData')}</button>
-          {(connected || me.gmail === 'revoked') && <button onClick={() => setOpen({ kind: 'disconnect' })}>{t('disconnect')}</button>}
-          <button className="danger-text" onClick={() => setOpen({ kind: 'delete' })}>{t('deleteAccount')}</button>
-        </div>
-      </section>
-      {open?.kind === 'add' && <MailboxForm me={me} onClose={close} onDone={refresh} />}
-      {open?.kind === 'password' && <MailboxForm me={me} box={open.box} onClose={close} onDone={refresh} />}
+      {open?.kind === 'add' && <AddMailbox me={me} refresh={refresh} onClose={close} />}
+      {open?.kind === 'password' && <PasswordForm me={me} box={open.box} refresh={refresh} onClose={close} />}
       {open?.kind === 'edit' && <EditForm box={open.box} onClose={close} onDone={refresh} />}
       {open?.kind === 'remove' && <Confirm title={t('removeTitle', { name: open.box.name })} text={t('removeText')} action={t('remove')} onClose={close} onConfirm={async () => { await call('DELETE', `/api/mailboxes/${open.box.id}`); await refresh(); }} />}
-      {open?.kind === 'disconnect' && <Confirm title={t('disconnectTitle')} text={t('disconnectText')} action={t('disconnect')} onClose={close} onConfirm={async () => { await call('POST', '/api/gmail/disconnect'); await refresh(); }} />}
-      {open?.kind === 'delete' && <Confirm title={t('deleteAccountTitle')} text={t('deleteAccountText')} action={t('deleteAccount')} onClose={close} onConfirm={async () => { await call('DELETE', '/api/me'); onLeave(); }} />}
     </main>
   );
 }
