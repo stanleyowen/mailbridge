@@ -48,6 +48,7 @@ npm run test:integration
 npm run load -- 300       # memory and delivery time for 300 mailboxes
 npm run site              # api and worker with a stand-in Google, then:
 npm run dev -w @mailbridge/web
+npm run providers-check   # do the mail servers the website suggests still answer?
 npm run dev:down          # deletes the test data
 ```
 
