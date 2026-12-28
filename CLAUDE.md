@@ -14,6 +14,7 @@ node --experimental-strip-types --test apps/worker/test/int-delivery.test.ts
 node --experimental-strip-types --test --test-name-pattern="part of a name" apps/api/test/int-api.test.ts
 npm run site                            # api and worker with a stand-in Google; any address, password "dev"
 npm run dev -w @mailbridge/web          # the website, against the line above
+npm run providers-check                 # connects to every server in the website's provider list, never logs in
 npm run load -- 300                     # memory and delivery time with 300 mailboxes
 ./deploy/stage.sh <folder>              # lays out the files as on the server, from the last commit
 ```
@@ -40,13 +41,15 @@ The programs never call each other. They share only the database, and each has i
 - `revoked`: the user has to connect Gmail again.
 - `lease`: another worker took over. Stop quietly.
 
-Codes shown to users need a `mb_<code>` text in both languages in `apps/web/src/i18n.ts`.
+Codes shown to users need a `mb_<code>` text in both languages in `apps/web/src/i18n/`.
 
 **Changed credentials.** The api raises `mailboxes.secret_version` whenever the password or Gmail permission changes. A worker still using the old one stops, and its errors don't count. If the server or username changed, `source_key` differs and the mailbox starts over by date.
 
 **Google sign-in** is two steps: identity first, then the Gmail permission, so people on the waitlist never see the second. Google allows 100 Gmail connections in total, ever, so `service.gmail_places_used` never goes down.
 
 **Mail servers are untrusted.** `net-guard.ts` checks every address before connecting, guard containers block private networks as a second layer, and `source.ts` caps the size of answers.
+
+**Website.** Pages are picked by path in `App.tsx`; no router. `providers.ts` holds every known mail provider and what it needs first. List one only if `npm run providers-check` reaches it. Texts live in `i18n/en.ts` and `i18n/zh.ts`, and a key missing from one is a type error. The content policy in `vite.config.ts` allows nothing from other sites, so fonts and pictures must be in the build. `npm run dev` doesn't apply it: check with a `VITE_LOCAL_BUILD=1` build and `vite preview`. After saving a password, the dialog stays open until the worker has tried it (`LoginResult` in `Forms.tsx`).
 
 ## Changing things
 - **Database:** migrations that are already on `main` are live. Add a new numbered file in `packages/core/migrations/` and never edit an old one.
