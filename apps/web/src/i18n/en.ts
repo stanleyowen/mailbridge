@@ -61,7 +61,7 @@ export const en = {
   // Account
   accGmail: 'Gmail', accGmailNone: 'Not connected', renew: 'Renew connection', disconnect: 'Disconnect', disconnectTitle: 'Disconnect Gmail?', disconnectText: 'Mail stops arriving until you connect again. Your mailboxes stay saved.',
   accSession: 'Signed in', accSessionText: 'As {email}. Signing out doesn’t stop your mail.', signOut: 'Sign out', signOutAll: 'Sign out everywhere',
-  accData: 'Your data', accDataText: 'Everything we store about you, except your locked passwords, as one file.', exportData: 'Download',
+  accData: 'Your data', accDataText: 'Your account, mailboxes and sign-ins as one file. Locked passwords and message fingerprints are left out.', exportData: 'Download',
   accDelete: 'Delete account', accDeleteText: 'Removes your mailboxes, passwords and settings right away.', deleteAccount: 'Delete account',
   deleteAccountTitle: 'Delete your account?', deleteAccountText: 'Your mailboxes, saved passwords and settings are removed now, and Mailbridge gives up its Gmail access. Mail already copied stays in Gmail.',
 
