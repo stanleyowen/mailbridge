@@ -111,13 +111,17 @@ test('from sign-up to delivered mail to a deleted account', async () => {
 
 test('a wrong password is reported after one try, and a new one fixes it', async () => {
   const m = await member(); const username = `u${randomUUID()}`;
-  const { id } = (await m.call('POST', '/api/mailboxes', { sealed: await m.box('wrong', username), name: 'x' })).json();
+  assert.equal((await m.call('POST', '/api/mailboxes', { sealed: await m.box(), name: 'x', protocol: 'smtp' })).status, 400);
+  const { id } = (await m.call('POST', '/api/mailboxes', { sealed: await m.box('wrong', username), name: 'x', protocol: 'pop' })).json();
+  const protocol = async () => (await m.call('GET', '/api/me')).json().mailboxes[0].protocol;
+  assert.equal(await protocol(), 'pop');
   await until('refused', async () => (await m.boxes())[0]!.state === 'needs_password');
   assert.equal(logs.filter((l) => l.includes(id) && l.includes('login')).length, 1);
   await m.call('PATCH', `/api/mailboxes/${id}`, { paused: false });
   assert.equal((await m.boxes())[0]!.state, 'needs_password'); // can't skip the password
   assert.equal((await m.call('PUT', `/api/mailboxes/${id}/password`, { sealed: await m.box(undefined, username) })).status, 200);
   await until('working', async () => { const [b] = await m.boxes(); return b!.state === 'active' && b!.checkedAt !== null; });
+  assert.equal(await protocol(), 'imap'); // what it is now
 });
 
 test('a mailbox pointed at another account starts there, without copying old mail', async () => {

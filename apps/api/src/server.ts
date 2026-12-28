@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import ipaddr from 'ipaddr.js';
 import { looksSealed, seal, type SealingKey } from '@mailbridge/core/seal';
-import { parseIncludeDays, parseLabel, parseName, ValidationError } from '@mailbridge/core/validate';
+import { parseIncludeDays, parseLabel, parseName, parseProtocol, ValidationError } from '@mailbridge/core/validate';
 import { GMAIL_SCOPES, type Google } from './google.ts';
 import type { ApiStore, User } from './store.ts';
 
@@ -212,8 +212,8 @@ export function buildServer(o: ServerOptions): FastifyInstance {
   }
   app.post('/api/mailboxes', async (req, reply) => {
     const user = await signedIn(req);
-    const b = body(req, ['sealed', 'name', 'label', 'includeDays']);
-    const box = { sealed: sealed(b.sealed), name: parseName(b.name), label: parseLabel(b.label), includeDays: parseIncludeDays(b.includeDays) };
+    const b = body(req, ['sealed', 'name', 'label', 'includeDays', 'protocol']);
+    const box = { sealed: sealed(b.sealed), name: parseName(b.name), label: parseLabel(b.label), includeDays: parseIncludeDays(b.includeDays), protocol: parseProtocol(b.protocol) };
     await passwordLimit(user);
     const r = await store.addMailbox(user.id, box);
     if (typeof r === 'string') throw new HttpError(409, r);
@@ -222,9 +222,10 @@ export function buildServer(o: ServerOptions): FastifyInstance {
   app.put('/api/mailboxes/:id/password', async (req) => {
     const user = await signedIn(req);
     const id = mailboxId(req);
-    const secret = sealed(body(req, ['sealed']).sealed);
+    const b = body(req, ['sealed', 'protocol']);
+    const secret = sealed(b.sealed); const protocol = parseProtocol(b.protocol);
     await passwordLimit(user);
-    if (!await store.replacePassword(user.id, id, secret)) throw new HttpError(404, 'not_found');
+    if (!await store.replacePassword(user.id, id, secret, protocol)) throw new HttpError(404, 'not_found');
     return { ok: true };
   });
   app.patch('/api/mailboxes/:id', async (req) => {

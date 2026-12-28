@@ -8,10 +8,10 @@ const HOLD_MINUTES = 15;
 const ONE_TRY_LEFT = 2;
 
 export interface User { id: string; google_sub: string; email: string; gmail_state: 'none' | 'waitlist' | 'connected' | 'revoked'; created_at: Date }
-export interface NewMailbox { sealed: string; name: string; label: string | null; includeDays: number }
+export interface NewMailbox { sealed: string; name: string; label: string | null; includeDays: number; protocol: 'imap' | 'pop' }
 
 const hashToken = (t: string) => createHash('sha256').update(t).digest();
-const MAILBOX = `m.id, m.name, m.state, m.label_name AS label, m.last_error AS error, m.checked_at AS "checkedAt", m.delivered, m.created_at AS "createdAt",
+const MAILBOX = `m.id, m.name, m.state, m.label_name AS label, m.protocol, m.last_error AS error, m.checked_at AS "checkedAt", m.delivered, m.created_at AS "createdAt",
   (SELECT count(*)::int FROM inflight i WHERE i.mailbox_id = m.id AND i.status = 'failed') AS failed`;
 
 export type ApiStore = ReturnType<typeof createApiStore>;
@@ -132,16 +132,16 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
         if (u?.gmail_state !== 'connected') return 'gmail_not_connected';
         const { rows: [n] } = await c.query('SELECT count(*)::int AS n FROM mailboxes WHERE user_id = $1', [userId]);
         if (n.n >= MAX_MAILBOXES) return 'too_many';
-        const { rows: [m] } = await c.query('INSERT INTO mailboxes (user_id, name, label_name, include_days, auth_failures) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-          [userId, b.name, b.label, b.includeDays, ONE_TRY_LEFT]);
+        const { rows: [m] } = await c.query('INSERT INTO mailboxes (user_id, name, label_name, include_days, auth_failures, protocol) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+          [userId, b.name, b.label, b.includeDays, ONE_TRY_LEFT, b.protocol]);
         await c.query('INSERT INTO mailbox_credentials (mailbox_id, sealed) VALUES ($1, $2)', [m.id, b.sealed]);
         return { id: m.id as string };
       });
     },
-    async replacePassword(userId: string, id: string, sealed: string): Promise<boolean> {
+    async replacePassword(userId: string, id: string, sealed: string, protocol: 'imap' | 'pop'): Promise<boolean> {
       return transaction(pool, async (c) => {
-        const r = await c.query(`UPDATE mailboxes SET state = 'active', auth_failures = $3, failures = 0, last_error = NULL, next_check_at = now(), secret_version = secret_version + 1
-          WHERE id = $1 AND user_id = $2`, [id, userId, ONE_TRY_LEFT]);
+        const r = await c.query(`UPDATE mailboxes SET state = 'active', auth_failures = $3, failures = 0, last_error = NULL, next_check_at = now(), secret_version = secret_version + 1, protocol = $4
+          WHERE id = $1 AND user_id = $2`, [id, userId, ONE_TRY_LEFT, protocol]);
         if (!r.rowCount) return false;
         await c.query('UPDATE mailbox_credentials SET sealed = $2, updated_at = now() WHERE mailbox_id = $1', [id, sealed]);
         return true;
