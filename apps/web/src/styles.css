@@ -62,7 +62,7 @@ button.icon { width: 2.75rem; padding: 0; flex: none; color: var(--soft); } butt
 .bridge path { stroke: var(--line); stroke-width: 1.5; } .bridge .line { stroke: light-dark(#b9c6bf, #35443d); } .bridge .arch { stroke: light-dark(#cdd7d0, #25302b); stroke-linecap: round; }
 .bridge .pulse { fill: var(--brand); }
 .inbox { border: 1px solid var(--line); border-radius: 1rem; background: var(--card); overflow: hidden; }
-.inbox > p { max-width: none; display: flex; align-items: center; gap: .6rem; padding: .8rem 1.1rem; font-weight: 500; border-bottom: 1px solid var(--line); } .inbox > p svg { color: var(--brand); } .inbox > p small { margin-left: auto; }
+.stage .inbox > p { max-width: none; display: flex; align-items: center; gap: .6rem; padding: .8rem 1.1rem; font-weight: 500; border-bottom: 1px solid var(--line); } .inbox > p svg { color: var(--brand); } .inbox > p small { margin-left: auto; }
 .inbox li { display: grid; grid-template-columns: 1fr auto; gap: .1rem 1rem; padding: .85rem 1.1rem; animation: arrive .6s cubic-bezier(.2, .8, .3, 1) both; } .inbox li + li { border-top: 1px solid var(--line); }
 .inbox .r1 { animation-delay: 2.1s; } .inbox .r2 { animation-delay: 3.9s; } .inbox .r3 { animation-delay: 5.7s; }
 @keyframes arrive { from { opacity: 0; translate: 0 -.5rem; background: var(--tint); } 40% { background: var(--tint); } }
