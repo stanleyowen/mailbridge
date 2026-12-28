@@ -32,7 +32,8 @@ function plainPages(): Plugin {
       // Browsers that know "blocking" wait for the script, so people don't see the plain page flash by.
       const html = String(index.source).replace('<script type="module"', '<script type="module" blocking="render"');
       for (const [name, page] of Object.entries(pages)) {
-        const source = html.replace(empty, () => `<div id="root">${page}</div>`);
+        // The two comments stop Cloudflare from replacing email addresses with "[email protected]".
+        const source = html.replace(empty, () => `<div id="root"><!--email_off-->${page}<!--/email_off--></div>`);
         if (name === 'index') index.source = source; else this.emitFile({ type: 'asset', fileName: `${name}.html`, source });
       }
     } },
