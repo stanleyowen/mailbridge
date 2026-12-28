@@ -20,7 +20,8 @@
     "dev:down": "docker compose -f dev/compose.yaml down -v",
     "load": "node --experimental-strip-types --no-warnings dev/load.ts",
     "site": "node --experimental-strip-types --no-warnings dev/site.ts",
-    "google-proof": "node --experimental-strip-types --no-warnings dev/google-proof.ts"
+    "google-proof": "node --experimental-strip-types --no-warnings dev/google-proof.ts",
+    "providers-check": "node --experimental-strip-types --no-warnings dev/providers-check.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
