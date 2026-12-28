@@ -1,6 +1,6 @@
 # Mailbridge
 
-Brings mail from any IMAP mailbox into Gmail, around the clock.
+Brings mail from any IMAP or POP mailbox into Gmail, around the clock.
 
 Google limits unapproved apps to 100 people. Everyone else can join the waitlist or run their own copy: see [deploy/README.md](deploy/README.md).
 

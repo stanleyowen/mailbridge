@@ -7,7 +7,7 @@ Containers on any Linux machine with Docker, reached through a Cloudflare Tunnel
 | `postgres` | nothing | locked passwords |
 | `admin` | database | database owner login |
 | `api` | database, port 443 | public key |
-| `worker` | database, ports 443 and 993 | private key |
+| `worker` | database, ports 443, 993 and 995 | private key |
 | `monitor` | database, port 443 | Discord webhook, a login that sees states but no secrets |
 | `backup` | database | database owner login |
 | `cloudflared` | `api`, Cloudflare | tunnel token |
