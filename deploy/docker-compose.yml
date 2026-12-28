@@ -103,7 +103,7 @@ services:
 
   worker-guard:
     <<: *guard
-    environment: { <<: *guard-env, ALLOW_OUT: "443, 993" }
+    environment: { <<: *guard-env, ALLOW_OUT: "443, 993, 995" }
     networks: [db, worker-out]
 
   worker:
