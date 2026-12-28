@@ -1,15 +1,19 @@
 /** Real Postgres and Dovecot (npm run dev:up) plus a fake Gmail. */
+import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import tls from 'node:tls';
 import { ImapFlow } from 'imapflow';
 import { createPool, migrate, type Pool } from '@mailbridge/core/db';
 import { importSealingKey, localUnwrapper, seal } from '@mailbridge/core/seal';
-import type { SourceOptions } from '../src/source.ts';
+import type { SourceOptions } from '../src/connect.ts';
 
 const PG = 'postgres://postgres:dev@127.0.0.1:55432';
-export const IMAP = { host: '127.0.0.1', port: 55993, password: 'dev' };
+export const IMAP = { host: '127.0.0.1', port: 55993, popPort: 55995, password: 'dev' };
 
 export async function createDb() {
   const name = `t_${randomBytes(6).toString('hex')}`;
@@ -33,6 +37,15 @@ export async function unwrapperFrom(pem: string) {
   return localUnwrapper({ test: await crypto.subtle.importKey('pkcs8', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']) });
 }
 
+/** A certificate for servers that tests run themselves. */
+export function selfSigned(): { key: string; cert: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'mb-'));
+  try {
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=x', '-keyout', join(dir, 'k'), '-out', join(dir, 'c')], { stdio: 'ignore' });
+    return { key: readFileSync(join(dir, 'k'), 'utf8'), cert: readFileSync(join(dir, 'c'), 'utf8') };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 /** Trusts exactly the certificate the local test server is using. */
 export async function dovecotSource(): Promise<Required<Pick<SourceOptions, 'testOverride'>>> {
   const pem = await new Promise<string>((resolve, reject) => {
@@ -40,15 +53,15 @@ export async function dovecotSource(): Promise<Required<Pick<SourceOptions, 'tes
       resolve(`-----BEGIN CERTIFICATE-----\n${s.getPeerCertificate().raw.toString('base64')}\n-----END CERTIFICATE-----`); s.end();
     }).on('error', reject);
   });
-  return { testOverride: { address: IMAP.host, port: IMAP.port, tls: { ca: pem, checkServerIdentity: () => undefined } } };
+  return { testOverride: { address: IMAP.host, port: IMAP.port, popPort: IMAP.popPort, tls: { ca: pem, checkServerIdentity: () => undefined } } };
 }
 
-export async function addMailbox(admin: Pool, o: { username?: string; password?: string; includeDays?: number; label?: string } = {}) {
+export async function addMailbox(admin: Pool, o: { username?: string; password?: string; includeDays?: number; label?: string; pop?: boolean } = {}) {
   const username = o.username ?? `u${randomUUID()}`;
   const user = (await admin.query(`INSERT INTO users (google_sub, email, gmail_state) VALUES ($1, 'x@example.com', 'connected') RETURNING id`, [randomUUID()])).rows[0].id as string;
   await admin.query('INSERT INTO gmail_credentials VALUES ($1, $2)', [user, await seal(sealingKey, { purpose: 'gmail-token', userId: user }, { refreshToken: `rt-${user}` })]);
   const id = (await admin.query('INSERT INTO mailboxes (user_id, include_days, label_id) VALUES ($1, $2, $3) RETURNING id', [user, o.includeDays ?? 0, o.label ?? null])).rows[0].id as string;
-  await admin.query('INSERT INTO mailbox_credentials VALUES ($1, $2)', [id, await seal(sealingKey, { purpose: 'mailbox', userId: user }, { host: 'imap.mailbridge-tests.com', port: 993, username, password: o.password ?? IMAP.password })]);
+  await admin.query('INSERT INTO mailbox_credentials VALUES ($1, $2)', [id, await seal(sealingKey, { purpose: 'mailbox', userId: user }, { host: 'imap.mailbridge-tests.com', port: o.pop ? 995 : 993, username, password: o.password ?? IMAP.password })]);
   return { id, user, username };
 }
 

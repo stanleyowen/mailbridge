@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { openSealed, type KeyUnwrapper } from '@mailbridge/core/seal';
-import { parseGmailSecret, parseMailboxSecret } from '@mailbridge/core/validate';
+import { parseGmailSecret, parseMailboxSecret, POP_PORT } from '@mailbridge/core/validate';
 import type { Engine } from './engine.ts';
 import { SyncError } from './errors.ts';
 import type { Gmail } from './gmail.ts';
@@ -13,11 +13,11 @@ export interface WorkerOptions {
   log?: (event: string, fields?: Record<string, string | number>) => void;
   /** Mailboxes handled at once, and connections to any one mail server. */
   concurrency?: number; perHost?: number;
-  heartbeatMs?: number; pollSeconds?: number; pushWaitMs?: number; tickMs?: number; revokeMs?: number;
+  heartbeatMs?: number; pollSeconds?: number; popPollSeconds?: number; pushWaitMs?: number; tickMs?: number; revokeMs?: number;
 }
 
 export function createWorker(o: WorkerOptions) {
-  const { store, engine, log = () => {}, concurrency = 400, perHost = 10, heartbeatMs = 8_000, pollSeconds = 60, pushWaitMs = 60_000, tickMs = 1_000, revokeMs = 10_000 } = o;
+  const { store, engine, log = () => {}, concurrency = 400, perHost = 10, heartbeatMs = 8_000, pollSeconds = 60, popPollSeconds = 300, pushWaitMs = 60_000, tickMs = 1_000, revokeMs = 10_000 } = o;
   const id = randomUUID();
   const running = new Map<string, { shard: number; drain: AbortController; stop: AbortController; done: Promise<void> }>();
   const hosts = new Map<string, number>();
@@ -29,7 +29,7 @@ export function createWorker(o: WorkerOptions) {
   const active = new Map<string, Promise<void>>();
 
   const jitter = (s: number) => s * (0.85 + Math.random() * 0.3);
-  const backoff = (failures: number) => jitter(Math.min(pollSeconds * 2 ** Math.min(failures, 6), 3600));
+  const backoff = (failures: number, base: number) => jitter(Math.min(base * 2 ** Math.min(failures, 6), 3600));
 
   function stopRunning(shouldStop: (shard: number) => boolean) {
     for (const r of running.values()) if (shouldStop(r.shard)) r.stop.abort();
@@ -68,6 +68,7 @@ export function createWorker(o: WorkerOptions) {
     const wake = AbortSignal.any([signal, drain]);
     let src: Source | undefined;
     let host: string | undefined;
+    let poll = pollSeconds;
     try {
       const sealed = await store.credentials(m);
       if (!sealed) throw new SyncError('service', 'no_credentials');
@@ -75,6 +76,8 @@ export function createWorker(o: WorkerOptions) {
       let secret;
       try { secret = parseMailboxSecret(opened); } catch { throw new SyncError('service', 'server_not_allowed'); }
       const { refreshToken } = parseGmailSecret(await openSealed(o.unwrapper, { purpose: 'gmail-token', userId: m.user_id }, sealed.gmail));
+      const pop = secret.port === POP_PORT;
+      if (pop) poll = popPollSeconds;
       // The api can store a Gmail permission but must not be able to choose where mail goes.
       if (secret.gmailSub && secret.gmailSub !== await o.gmail.owner(m.user_id, refreshToken, AbortSignal.any([signal, AbortSignal.timeout(20_000)]))) throw new SyncError('service', 'gmail_account_mismatch');
       const open = hosts.get(secret.host) ?? 0;
@@ -82,11 +85,13 @@ export function createWorker(o: WorkerOptions) {
       host = secret.host;
       hosts.set(host, open + 1);
       src = await o.open(secret, signal);
-      let current: Mailbox | null = await store.bindSource(m, lease, engine.sourceKey(m.id, secret.host, secret.username));
+      let current: Mailbox | null = await store.bindSource(m, lease, engine.sourceKey(m.id, secret.host, secret.username, pop));
       while (current && current.secret_version === m.secret_version && !wake.aborted) {
         const r = await engine.check(current, lease, src, refreshToken, signal, () => drain.aborted);
         if (r.copied) log('copied', { mailbox: m.id, count: r.copied });
-        await store.checked(current, lease, r.more ? 0 : jitter(pollSeconds));
+        // Coming back for more over the same connection needs no login; a new one has to respect the server's wish.
+        const pause = Math.max(r.more ? 0 : jitter(poll), r.more && !r.reopen ? 0 : src.loginDelay ?? 0);
+        await store.checked(current, lease, pause);
         // Keep the connection for instant delivery, but leave half the slots for others.
         if (r.reopen) return;
         if (r.more) { current = await store.reload(m.id); continue; }
@@ -99,7 +104,7 @@ export function createWorker(o: WorkerOptions) {
       const err = e instanceof SyncError ? e : new SyncError('service', 'unexpected');
       if (err.kind === 'lease') return;
       log('check_failed', { mailbox: m.id, kind: err.kind, code: err.code });
-      await store.checkFailed(m, lease, err, backoff(m.failures)).catch(() => {});
+      await store.checkFailed(m, lease, err, Math.max(backoff(m.failures, poll), src?.loginDelay ?? 0)).catch(() => {});
     } finally {
       await src?.close().catch(() => {});
       if (host) hosts.set(host, (hosts.get(host) ?? 1) - 1);

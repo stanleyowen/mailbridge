@@ -2,7 +2,9 @@
 import { checkHostname } from './net-guard.ts';
 
 export const IMAP_PORT = 993;
-export interface MailboxSecret { host: string; port: typeof IMAP_PORT; username: string; password: string;
+export const POP_PORT = 995;
+/** The port decides the protocol. Both are encrypted from the first byte; no others are allowed. */
+export interface MailboxSecret { host: string; port: typeof IMAP_PORT | typeof POP_PORT; username: string; password: string;
   /** Google's ID for the only account this mail may go to. Locked in with the password, so the api can't change it. */
   gmailSub?: string }
 export interface GmailSecret { refreshToken: string }
@@ -15,9 +17,9 @@ const isText = (v: unknown, max: number): v is string =>
 export function parseMailboxSecret(v: unknown): MailboxSecret {
   const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
   if (!isText(o.host, 253) || !isText(o.username, 320) || !isText(o.password, 512)) throw new ValidationError('invalid mailbox details');
-  if (o.port !== IMAP_PORT) throw new ValidationError('only port 993 is supported');
+  if (o.port !== IMAP_PORT && o.port !== POP_PORT) throw new ValidationError('only ports 993 and 995 are supported');
   if (o.gmailSub !== undefined && !isText(o.gmailSub, 255)) throw new ValidationError('invalid mailbox details');
-  return { host: checkHostname(o.host), port: IMAP_PORT, username: o.username, password: o.password, ...(o.gmailSub === undefined ? {} : { gmailSub: o.gmailSub }) };
+  return { host: checkHostname(o.host), port: o.port, username: o.username, password: o.password, ...(o.gmailSub === undefined ? {} : { gmailSub: o.gmailSub }) };
 }
 
 export function parseGmailSecret(v: unknown): GmailSecret {
@@ -40,6 +42,12 @@ export function parseLabel(v: unknown): string | null {
   const name = v.trim();
   if (RESERVED.has(name.toLowerCase()) || name.split('/').some((p) => !p.trim())) throw new ValidationError('invalid_label');
   return name;
+}
+/** For display only. Older versions of the website don't send it, and only know IMAP. */
+export function parseProtocol(v: unknown): 'imap' | 'pop' {
+  if (v === undefined || v === 'imap') return 'imap';
+  if (v === 'pop') return 'pop';
+  throw new ValidationError('invalid_protocol');
 }
 export function parseIncludeDays(v: unknown): 0 | 7 {
   if (v === undefined || v === 0) return 0;

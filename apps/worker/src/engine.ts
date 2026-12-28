@@ -23,25 +23,28 @@ export function createEngine({ store, gmail, hashKey, now = Date.now, deliveryTi
   const messageKey = (m: Mailbox, i: MessageInfo) =>
     createHmac('sha256', hashKey).update(JSON.stringify([m.id, i.messageId, i.receivedAt.getTime(), i.size])).digest().subarray(0, 16);
 
-  /** Where to start on the first check, or after the server renumbered its mailbox. */
+  /** Mail from before this is not copied on the first check, or after the server renumbered its mailbox. */
+  const startDate = (m: Mailbox) => new Date(m.uidvalidity === null ? joinedAt(m) : Math.max(joinedAt(m), now() - RESYNC_DAYS * DAY_MS));
+
+  /** Where to start in those cases. */
   async function startingPoint(m: Mailbox, src: Source): Promise<number> {
     const next = await src.uidNext();
-    const joined = joinedAt(m);
     if (m.uidvalidity === null && m.include_days === 0) return next - 1;
-    const since = new Date(m.uidvalidity === null ? joined : Math.max(joined, now() - RESYNC_DAYS * DAY_MS));
-    return ((await src.firstSince(since)) ?? next) - 1;
+    return ((await src.firstSince(startDate(m))) ?? next) - 1;
   }
 
   return {
     /** Recognises an account without storing its server or username. */
-    sourceKey: (mailboxId: string, host: string, username: string) =>
-      createHmac('sha256', hashKey).update(JSON.stringify(['source', mailboxId, host, username])).digest().subarray(0, 16),
+    sourceKey: (mailboxId: string, host: string, username: string, pop = false) => // the IMAP form must never change, or every mailbox starts over
+      createHmac('sha256', hashKey).update(JSON.stringify(['source', mailboxId, host, username, ...(pop ? ['pop'] : [])])).digest().subarray(0, 16),
 
     /**
      * One pass over a mailbox. Throws SyncError if the pass could not finish.
      * `signal` stops at once; `draining` stops after the message being sent.
      */
     async check(m: Mailbox, lease: Lease, src: Source, refreshToken: string, signal: AbortSignal, draining = () => false): Promise<CheckResult> {
+      await src.prepare?.((ids) => store.numberPop(m, lease, startDate(m),
+        ids.map((id) => createHmac('sha256', hashKey).update(JSON.stringify(['uidl', m.id, id])).digest().subarray(0, 16))));
       const v = src.uidValidity;
       let labelId = m.label_id;
       if (m.label_name && !labelId) {
@@ -102,7 +105,7 @@ export function createEngine({ store, gmail, hashKey, now = Date.now, deliveryTi
           if (draining()) return { copied, more: true, reopen: true };
           if (copied >= BATCH) return { copied, more: true, reopen: false };
           const key = keys[n]!;
-          const old = (renumbered || m.include_days > 0) && info.receivedAt.getTime() < notBefore;
+          const old = src.isOld ? src.isOld(info) : (renumbered || m.include_days > 0) && info.receivedAt.getTime() < notBefore;
           if (old || known.has(key.toString('hex'))) continue;
           await store.begin(m, lease, v, info.uid, key);
           if (!await send(info.uid, key, info.seen)) return { copied, more: true, reopen: true };

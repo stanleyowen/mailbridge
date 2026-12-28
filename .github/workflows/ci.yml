@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [apps/api/test/int-api, apps/worker/test/int-delivery, apps/worker/test/int-failures, apps/worker/test/int-scale, apps/worker/test/int-hostile, apps/monitor/test/int-monitor]
+        suite: [apps/api/test/int-api, apps/worker/test/int-delivery, apps/worker/test/int-failures, apps/worker/test/int-scale, apps/worker/test/int-hostile, apps/worker/test/int-pop, apps/monitor/test/int-monitor]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
@@ -68,5 +68,5 @@ jobs:
         run: |
           reach() { docker compose exec -T worker node -e 'const s=require("net").connect({host:process.argv[1],port:+process.argv[2],timeout:3000});s.on("connect",()=>process.exit(0));for(const e of ["timeout","error"])s.on(e,()=>process.exit(1))' "$@"; }
           reach 1.1.1.1 443
-          sudo python3 -m http.server 993 --bind 0.0.0.0 >/dev/null 2>&1 & sleep 2
-          for ip in 172.17.0.1 $(hostname -I | tr ' ' '\n' | grep -v :); do if reach "$ip" 993; then echo "reached $ip"; exit 1; fi; done
+          for port in 993 995; do sudo python3 -m http.server $port --bind 0.0.0.0 >/dev/null 2>&1 & done; sleep 2
+          for ip in 172.17.0.1 $(hostname -I | tr ' ' '\n' | grep -v :); do for port in 993 995; do if reach "$ip" $port; then echo "reached $ip"; exit 1; fi; done; done

@@ -11,4 +11,4 @@ services:
     image: dovecot/dovecot:latest
     environment: { USER_PASSWORD: "dev" }
     volumes: ["./dovecot.conf:/etc/dovecot/conf.d/90-tests.conf:ro"]
-    ports: ["127.0.0.1:55993:31993"]
+    ports: ["127.0.0.1:55993:31993", "127.0.0.1:55995:31995"]

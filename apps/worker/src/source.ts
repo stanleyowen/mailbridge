@@ -1,9 +1,9 @@
-import type { ConnectionOptions } from 'node:tls';
 import { Readable } from 'node:stream';
 import { ImapFlow } from 'imapflow';
-import { NetGuardError, resolvePublic, type Lookup } from '@mailbridge/core/net-guard';
-import type { MailboxSecret } from '@mailbridge/core/validate';
+import { POP_PORT, type MailboxSecret } from '@mailbridge/core/validate';
+import { connectError, findServer, header, type SourceOptions } from './connect.ts';
 import { SyncError } from './errors.ts';
+import { openPop } from './pop.ts';
 
 export interface MessageInfo { uid: number; size: number; receivedAt: Date; messageId: string; seen: boolean }
 
@@ -21,14 +21,17 @@ export interface Source {
   /** Resolves when new mail may have arrived, the connection drops, or time is up. */
   waitForMail(ms: number, signal: AbortSignal): Promise<void>;
   close(): Promise<void>;
-}
-export type OpenSource = (secret: MailboxSecret, signal: AbortSignal) => Promise<Source>;
 
-export interface SourceOptions {
-  lookup?: Lookup;
-  /** Tests only: a local server with its own certificate and port. */
-  testOverride?: { address: string; port: number; tls: ConnectionOptions };
+  // --- only for POP, which has no numbers and no dates of its own ---
+  /** Has the messages numbered. Nothing else works before this; calling it again does nothing. */
+  prepare?(number: (ids: string[]) => Promise<Numbering>): Promise<void>;
+  /** Was this message there before the user joined, or too long ago? */
+  isOld?(i: MessageInfo): boolean;
+  /** Seconds the server wants between logins. */
+  readonly loginDelay?: number;
 }
+export interface Numbering { epoch: number; next: number; numbers: number[]; since: Date | null; sinceUpTo: number }
+export type OpenSource = (secret: MailboxSecret, signal: AbortSignal) => Promise<Source>;
 
 /**
  * Anyone can point us at a server they control, so its answers are untrusted.
@@ -40,12 +43,8 @@ const LIMITS = { maxLiteralSize: 2 ** 20, maxResponseSize: 4 * 2 ** 20, maxRespo
 
 export function createSourceOpener(o: SourceOptions = {}): OpenSource {
   return async (secret, signal) => {
-    let target: { host: string; address: string };
-    try {
-      target = o.testOverride ? { host: secret.host, address: o.testOverride.address } : await resolvePublic(secret.host, o.lookup);
-    } catch (e) {
-      throw new SyncError('service', e instanceof NetGuardError ? 'server_not_allowed' : 'server_not_found');
-    }
+    if (secret.port === POP_PORT) return openPop(o, secret, signal);
+    const target = await findServer(secret.host, o);
     const client = new ImapFlow({
       host: target.address, servername: target.host, port: o.testOverride?.port ?? secret.port, secure: true,
       auth: { user: secret.username, pass: secret.password },
@@ -79,8 +78,7 @@ export function createSourceOpener(o: SourceOptions = {}): OpenSource {
       client.close();
       if (e instanceof SyncError) throw e;
       if ((e as { authenticationFailed?: boolean }).authenticationFailed) throw new SyncError('login', 'login_refused');
-      const code = String((e as { code?: unknown }).code ?? '');
-      throw new SyncError('service', /CERT|SELF_SIGNED|ALTNAME|UNABLE_TO/.test(code) ? 'bad_certificate' : 'cannot_connect');
+      throw connectError(e);
     }
 
     /** Passes the message on, but fails at the end if any of it is missing. */
@@ -118,7 +116,7 @@ export function createSourceOpener(o: SourceOptions = {}): OpenSource {
           if (m.uid < from || m.uid > to) continue; // some servers answer with the newest message
           out.push({
             uid: m.uid, size: m.size ?? 0, receivedAt: new Date(m.internalDate ?? 0), seen: m.flags?.has('\\Seen') ?? false,
-            messageId: /^message-id:\s*(.+)$/im.exec((m.headers?.toString('latin1') ?? '').replace(/\r?\n[ \t]+/g, ' '))?.[1]?.trim() ?? '',
+            messageId: header(m.headers?.toString('latin1') ?? '', 'message-id'),
           });
         }
         // Never move past a message the server failed to show us.
