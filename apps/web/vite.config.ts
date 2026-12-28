@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { defineConfig, loadEnv, runnerImport, type Plugin } from 'vite';
 
 /** Security headers for Netlify, written to dist/_headers. The page may talk to our own api and nothing else. */
 function securityHeaders(api: string): Plugin {
@@ -21,12 +21,30 @@ function securityHeaders(api: string): Plugin {
   };
 }
 
+/** Writes the public pages into the HTML, so they can be read without JavaScript. Netlify serves privacy.html at /privacy. */
+function plainPages(): Plugin {
+  return {
+    name: 'plain-pages', apply: 'build',
+    generateBundle: { order: 'post', async handler(_options, bundle) {
+      const { pages } = (await runnerImport<typeof import('./src/prerender.tsx')>('./src/prerender.tsx')).module;
+      const index = bundle['index.html']; const empty = '<div id="root"></div>';
+      if (index?.type !== 'asset' || !String(index.source).includes(empty)) throw new Error('index.html has no empty root to fill.');
+      // Browsers that know "blocking" wait for the script, so people don't see the plain page flash by.
+      const html = String(index.source).replace('<script type="module"', '<script type="module" blocking="render"');
+      for (const [name, page] of Object.entries(pages)) {
+        const source = html.replace(empty, () => `<div id="root">${page}</div>`);
+        if (name === 'index') index.source = source; else this.emitFile({ type: 'asset', fileName: `${name}.html`, source });
+      }
+    } },
+  };
+}
+
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const api = env.VITE_API_URL || 'http://localhost:8787';
   if (command === 'build' && !env.VITE_LOCAL_BUILD && (!api.startsWith('https://') || !env.VITE_KEY_PIN)) throw new Error('VITE_API_URL (https) and VITE_KEY_PIN are required. For a local test build set VITE_LOCAL_BUILD=1.');
   return {
-    plugins: [react(), securityHeaders(new URL(api).origin)],
+    plugins: [react(), plainPages(), securityHeaders(new URL(api).origin)],
     build: { target: 'es2022', sourcemap: false, modulePreload: { polyfill: false }, assetsInlineLimit: 0 },
     server: { port: 5173, strictPort: true }, preview: { port: 5173, strictPort: true },
   };

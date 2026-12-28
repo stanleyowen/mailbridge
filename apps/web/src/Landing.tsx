@@ -3,7 +3,7 @@ import { API } from './api.ts';
 import { Hero } from './Hero.tsx';
 import { useWords, type Key, type T } from './i18n.ts';
 import { guess, PROVIDERS, type Provider } from './providers.ts';
-import { Icon, Tile } from './ui.tsx';
+import { Icon, Link, Tile } from './ui.tsx';
 
 export const SOURCE = 'https://github.com/stanleyowen/mailbridge';
 const ANNOUNCEMENT = 'https://support.google.com/mail/answer/16604719';
@@ -51,6 +51,9 @@ export function Landing({ status }: { status: Status | null }) {
       <section className="why"><h2>{t('whyTitle')}</h2><div><p>{t('whyText')}</p><a className="more" href={ANNOUNCEMENT} target="_blank" rel="noreferrer">{t('whyLink')}<Icon name="out" /></a></div></section>
       <section id="how"><h2>{t('howTitle')}</h2>
         <ol className="how">{([['how1Title', 'how1'], ['how2Title', 'how2'], ['how3Title', 'how3']] as const).map(([h, p]) => <li key={h}><h3>{t(h)}</h3><p>{t(p)}</p></li>)}</ol></section>
+      <section id="google"><h2>{t('useTitle')}</h2><p className="intro">{t('useText')}</p>
+        <ul className="how">{([['use1Title', 'use1'], ['use2Title', 'use2'], ['use3Title', 'use3']] as const).map(([h, p]) => <li key={h}><h3>{t(h)}</h3><p>{t(p)}</p></li>)}</ul>
+        <p className="intro">{t('useLimits')} <Link to="/privacy">{t('usePolicy')}</Link></p></section>
       <section id="providers"><div className="split"><h2>{t('checkTitle')}</h2><Checker /></div>
         <ul className="providers">
           <li><Tile text="@" /><span><b>{t('other')}</b><small>{t('otherText')}</small></span></li>

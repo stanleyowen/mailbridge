@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Account } from './Account.tsx';
 import { API, ApiError, call, type Me } from './api.ts';
 import { Dashboard } from './Dashboard.tsx';
-import { firstLang, isKey, translator, Words, type Key, type Lang } from './i18n.ts';
+import { firstLang, isKey, translator, useWords, Words, type Key, type Lang } from './i18n.ts';
 import { Landing, SOURCE, type Status } from './Landing.tsx';
 import { Policy } from './Policy.tsx';
 import { errorText, go, Icon, Link } from './ui.tsx';
@@ -16,6 +16,11 @@ function takeProblem(): Key | null {
 }
 const currentPath = () => location.pathname.replace(/\/$/, '');
 
+export function Footer() {
+  const { t } = useWords();
+  return <footer className="bottom"><span>Mailbridge</span><Link to="/privacy">{t('privacy')}</Link><Link to="/terms">{t('terms')}</Link><a href={SOURCE} rel="noreferrer">{t('source')}</a></footer>;
+}
+
 export function App() {
   const [lang, setLangState] = useState<Lang>(firstLang);
   const t = translator(lang);
@@ -24,7 +29,8 @@ export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [problem, setProblem] = useState<Key | null>(takeProblem);
   const [failure, setFailure] = useState<unknown>(null);
-  const [slow, setSlow] = useState(false);
+  // A browser that already showed the plain welcome page (prerender.tsx) keeps it, instead of going blank first.
+  const [slow, setSlow] = useState(() => performance.getEntriesByName('first-contentful-paint').length > 0);
   const [path, setPath] = useState(currentPath);
   const policy = path === '/privacy' ? 'privacy' : path === '/terms' ? 'terms' : null;
 
@@ -71,7 +77,7 @@ export function App() {
       {problem && <div className="banner" role="alert"><p>{t(problem)}</p><button className="icon" aria-label={t('close')} onClick={() => setProblem(null)}><Icon name="close" /></button></div>}
       {failure !== null && !policy && <div className="banner" role="alert"><p>{errorText(failure, t)}</p></div>}
       {policy ? <Policy which={policy} /> : me ? path === '/account' ? <Account me={me} refresh={refresh} onLeave={leave} /> : <Dashboard me={me} refresh={refresh} /> : landing ? <Landing status={status} /> : <main className="loading" aria-busy="true" />}
-      <footer className="bottom"><span>Mailbridge</span><Link to="/privacy">{t('privacy')}</Link><Link to="/terms">{t('terms')}</Link><a href={SOURCE} rel="noreferrer">{t('source')}</a></footer>
+      <Footer />
     </Words>
   );
 }
