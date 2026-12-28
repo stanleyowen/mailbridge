@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Mailbridge copies new mail from any IMAP mailbox into Gmail, around the clock. It is live, so real passwords and real mail depend on it. `README.md` lists the **rules that must not be broken**, and `deploy/README.md` covers the server. Read both before changing behaviour.
+Mailbridge copies new mail from any IMAP or POP mailbox into Gmail, around the clock. It is live, so real passwords and real mail depend on it. `README.md` lists the **rules that must not be broken**, and `deploy/README.md` covers the server. Read both before changing behaviour.
 
 ## Commands
 Node runs the TypeScript directly; only the website has a build step. On Node 22 `--experimental-strip-types` is needed, on 26 it isn't.
@@ -22,7 +22,7 @@ Each test file makes its own database, so the `int-*` files can run at the same 
 
 ## Architecture
 ```
-website (Netlify) ──► api ──► Postgres ◄── worker ──► the user's IMAP server (read-only)
+website (Netlify) ──► api ──► Postgres ◄── worker ──► the user's IMAP or POP server (read-only)
  locks the password            ▲   ▲          └─────► Gmail API (import)
                          monitor   backup
 ```
@@ -33,6 +33,8 @@ The programs never call each other. They share only the database, and each has i
 **Who works on what.** Every mailbox belongs to one of 4,096 fixed shards. Workers claim shards with a 30-second lease, and each change of owner raises the shard's `fence`. Writes that move a mailbox's position or state go through `fenced()` in `apps/worker/src/store.ts`. `delivered()` is deliberately not fenced, because Gmail already has the message.
 
 **Delivering a message** (`engine.ts`): `begin` records it in `inflight` and moves `last_uid`, then Gmail import, then `delivered`. After a crash in between it is sent again, so a rare duplicate is accepted and a lost message is not. `delivered` keeps keyed hashes for about 30 days to recognise mail when a server renumbers its mailbox (`uidvalidity`).
+
+**POP** (`pop.ts`, port 995; the port in the sealed secret decides, `mailboxes.protocol` is only for display). POP has text IDs, no numbers and no push, so each check is a new login about every 5 minutes. `numberPop()` in `store.ts` gives each message a rising number, and `epoch` plays the part of `uidvalidity`. A new epoch starts over by date when no known message is left, or when one that was gone is back. Fingerprints stay as long as the message is at the server, plus 30 days, so a server that briefly shows the wrong list can't flood Gmail. Servers that announce `EXPIRE 0` delete fetched mail and are refused.
 
 **Errors** are a `SyncError` with a kind and a short fixed code. The kind decides what happens:
 - `message`: only this message failed. It uses up one of its 5 attempts.
