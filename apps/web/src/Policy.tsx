@@ -2,11 +2,12 @@ import { useWords, type Lang } from './i18n.ts';
 
 const CONTACT = 'me@stanleyowen.com';
 const DATE = '2026-12-28';
-type Doc = { title: string; since: string; contact: string; parts: [string, string[]][] };
+type Doc = { title: string; since: string; contact: string; coming?: [string, string]; parts: [string, string[]][] };
 
 const PRIVACY: Record<Lang, Doc> = {
   en: {
     title: 'Privacy', since: `In effect from ${DATE}.`, contact: 'Questions, or to use any of these rights:',
+    coming: ['Change from 4 January 2027', 'Mailbridge will also fetch mail over POP, for mailboxes that don’t offer IMAP. POP servers don’t number their messages, so for those mailboxes we will keep a keyed fingerprint of each message for as long as it stays in your old mailbox, not just 31 days. We will also store whether a mailbox uses IMAP or POP. Nothing changes for the mailboxes you have now.'],
     parts: [
       ['Who runs Mailbridge', ['Stanley Owen, an individual, on a home server in Taiwan. Mailbridge is free and makes no money from your data.']],
       ['What we store, and why', [
@@ -31,6 +32,7 @@ const PRIVACY: Record<Lang, Doc> = {
   },
   'zh-TW': {
     title: '隱私權政策', since: `自 ${DATE} 起生效。`, contact: '如有疑問或要行使以上權利，請聯絡：',
+    coming: ['自 2027 年 1 月 4 日起的變更', 'Mailbridge 將支援以 POP 收取不提供 IMAP 的信箱。POP 伺服器不會為信件編號，因此對這類信箱，只要信件還在原信箱中，我們就會保留它的加密指紋，而不只是 31 天。我們也會記錄信箱使用的是 IMAP 還是 POP。您現有的信箱不受影響。'],
     parts: [
       ['誰經營 Mailbridge', ['由個人 Stanley Owen 經營，伺服器位於台灣的住家。Mailbridge 免費，也不會利用您的資料獲利。']],
       ['儲存哪些資料、用途為何', [
@@ -81,11 +83,12 @@ const TERMS: Record<Lang, Doc> = {
 };
 
 export function Policy({ which }: { which: 'privacy' | 'terms' }) {
-  const { t, lang } = useWords(); const p = (which === 'privacy' ? PRIVACY : TERMS)[lang];
+  const { lang } = useWords(); const p = (which === 'privacy' ? PRIVACY : TERMS)[lang];
   return (
-    <main className="prose"><p><a href="/">← {t('back')}</a></p><h1>{p.title}</h1><p className="muted">{p.since}</p>
+    <main id="main" tabIndex={-1} className="prose"><h1>{p.title}</h1><p className="muted">{p.since}</p>
+      {p.coming && <div className="notice"><div><h2>{p.coming[0]}</h2><p>{p.coming[1]}</p></div></div>}
       {p.parts.map(([h, lines]) => <section key={h}><h2>{h}</h2>{lines.length > 1 ? <ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul> : <p>{lines[0]}</p>}</section>)}
-      <p>{p.contact} <a href={`mailto:${CONTACT}`}>{CONTACT}</a></p>
+      <p className="contact">{p.contact} <a href={`mailto:${CONTACT}`}>{CONTACT}</a></p>
     </main>
   );
 }
