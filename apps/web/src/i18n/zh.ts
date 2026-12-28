@@ -59,7 +59,7 @@ export const zh: Record<Key, string> = {
 
   accGmail: 'Gmail', accGmailNone: '尚未連結', renew: '更新連結', disconnect: '中斷連結', disconnectTitle: '要中斷 Gmail 連結嗎？', disconnectText: '重新連結前不會再收到信件，信箱設定會保留。',
   accSession: '登入狀態', accSessionText: '目前以 {email} 登入。登出後仍會繼續收信。', signOut: '登出', signOutAll: '登出所有裝置',
-  accData: '您的資料', accDataText: '我們儲存的所有資料，合併為一個檔案，不含已加密的密碼。', exportData: '下載',
+  accData: '您的資料', accDataText: '您的帳號、信箱和登入紀錄，合併為一個檔案。不含已加密的密碼和信件指紋。', exportData: '下載',
   accDelete: '刪除帳號', accDeleteText: '立即移除您的信箱、密碼和設定。', deleteAccount: '刪除帳號',
   deleteAccountTitle: '要刪除帳號嗎？', deleteAccountText: '您的信箱設定和已儲存的密碼會立即刪除，Mailbridge 也會放棄 Gmail 存取權。已複製的信件會留在 Gmail。',
 
