@@ -4,7 +4,7 @@ Brings mail from any IMAP or POP mailbox into Gmail, around the clock.
 
 Google limits unapproved apps to 100 people. Everyone else can join the waitlist or run their own copy: see [deploy/README.md](deploy/README.md).
 
-**Status: early.** Sign-ups are closed. The author has reviewed the security; nobody independent has yet.
+**Status: early.** The author has reviewed the security; nobody independent has yet.
 
 ## How your password is protected
 - Your browser locks it with a public key before sending it. The website refuses any key other than the one it was built with.
