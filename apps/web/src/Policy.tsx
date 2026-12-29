@@ -23,6 +23,10 @@ const PRIVACY: Record<Lang, Doc> = {
       ['Other companies involved', [
         'Google signs you in and receives your mail. Netlify and Cloudflare deliver this website, and Cloudflare also carries traffic to our server. They work worldwide, so your data may pass through other countries.',
         'Your mailbox password is locked before it leaves your browser, so none of them can read it on the way. As with any website, you do rely on them to deliver our page unchanged.']],
+      ['How we protect it', [
+        'Every connection over the internet is encrypted with HTTPS or TLS: from your browser to us, and from us to Google and to your mailbox server.',
+        'Your mailbox server, username and password, and your Gmail permission, are encrypted where we store them, with AES-256 and RSA. Only the mail-fetching program has the key.',
+        'Each program has its own database login with only the access it needs. The one that serves this website can’t read those encrypted details back.']],
       ['Cookies', ['Only the ones needed to sign you in, and your language choice. No advertising and no tracking.']],
       ['How long we keep it', ['Until you remove the mailbox or delete your account. That deletes it right away and gives up our Gmail access within minutes. Backups are deleted after 7 days.']],
       ['Your rights', ['You can see and download your data, correct it, pause its use or delete it on this site at any time. You don’t have to give us any data, but the service can’t work without it. Under Taiwan’s Personal Data Protection Act you can also ask us to do these things for you.']],
@@ -48,6 +52,10 @@ const PRIVACY: Record<Lang, Doc> = {
       ['其他參與的公司', [
         'Google 負責登入並接收信件。Netlify 和 Cloudflare 負責傳送本網站，Cloudflare 也負責將流量傳到我們的伺服器。這些公司在全球營運，您的資料可能會經過其他國家。',
         '信箱密碼在離開您的瀏覽器之前就已加密，因此傳送途中這些公司都無法讀取。不過，和任何網站一樣，您仍須信任它們會原樣傳送我們的網頁。']],
+      ['如何保護您的資料', [
+        '所有經過網際網路的連線都以 HTTPS 或 TLS 加密，包括您的瀏覽器到我們的伺服器，以及我們到 Google 和您信箱伺服器的連線。',
+        '信箱的伺服器、使用者名稱、密碼，以及 Gmail 權限，都以 AES-256 和 RSA 加密儲存。只有負責收信的程式持有金鑰。',
+        '每個程式都有自己的資料庫帳號，只能存取所需的資料。為本網站提供服務的程式無法讀回這些加密資料。']],
       ['Cookie', ['只使用登入所需的 Cookie，並記住您選擇的語言。沒有廣告，也沒有追蹤。']],
       ['保留多久', ['保留到您移除信箱或刪除帳號為止。屆時資料會立即刪除，並在幾分鐘內放棄 Gmail 存取權。備份會在 7 天後刪除。']],
       ['您的權利', ['您隨時可以在本網站查看、下載、更正、暫停使用或刪除您的資料。您可以自由決定是否提供資料，但不提供就無法使用本服務。依《個人資料保護法》，您也可以要求我們代為處理。']],
