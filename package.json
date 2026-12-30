@@ -21,6 +21,7 @@
     "load": "node --experimental-strip-types --no-warnings dev/load.ts",
     "site": "node --experimental-strip-types --no-warnings dev/site.ts",
     "google-proof": "node --experimental-strip-types --no-warnings dev/google-proof.ts",
+    "app-password-proof": "node --experimental-strip-types --no-warnings dev/app-password-proof.ts",
     "providers-check": "node --experimental-strip-types --no-warnings dev/providers-check.ts"
   },
   "devDependencies": {
