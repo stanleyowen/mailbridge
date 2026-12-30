@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# One image for admin, api, worker and monitor; small ones for the guards and backups.
+# One image for admin, api, worker, courier and monitor; small ones for the guards and backups.
 # Build context: the folder the auto-deploy fills (see deploy/README.md).
 ARG NODE_IMAGE=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 ARG ALPINE_IMAGE=alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
@@ -11,13 +11,14 @@ COPY package.json package-lock.json .npmrc ./
 COPY packages/core/package.json packages/core/
 COPY apps/admin/package.json apps/admin/
 COPY apps/api/package.json apps/api/
+COPY apps/courier/package.json apps/courier/
 COPY apps/monitor/package.json apps/monitor/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
 
 # Install scripts are off in .npmrc.
 FROM manifests AS deps
-RUN npm ci --omit=dev --no-audit --no-fund -w @mailbridge/admin -w @mailbridge/api -w @mailbridge/monitor -w @mailbridge/worker && npm cache clean --force
+RUN npm ci --omit=dev --no-audit --no-fund -w @mailbridge/admin -w @mailbridge/api -w @mailbridge/courier -w @mailbridge/monitor -w @mailbridge/worker && npm cache clean --force
 
 # The auto-deploy runs this one first, without a network.
 FROM manifests AS test
@@ -46,6 +47,7 @@ COPY --from=deps /app ./
 COPY packages/core packages/core
 COPY apps/admin apps/admin
 COPY apps/api/src apps/api/src
+COPY apps/courier/src apps/courier/src
 COPY apps/monitor/src apps/monitor/src
 COPY apps/worker/src apps/worker/src
 USER 1000:1000

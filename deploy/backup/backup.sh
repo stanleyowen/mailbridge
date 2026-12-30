@@ -10,7 +10,8 @@ if [ "${1:-}" = now ]; then
   # Any failing line ends the script. Keep this out of functions and conditions: there, sh ignores "set -e".
   umask 077; new=/backups/.new.dump; rm -f "$new"
   # Left out: old sessions must not come back, and handing back a permission twice could end a newer one.
-  pg_dump -Fc -d mailbridge --exclude-table-data=sessions --exclude-table-data=rate_limits --exclude-table-data=pending_revocations -f "$new"
+  # Gmail app passwords open a whole account, so no copy of them is kept. After a restore people enter theirs again.
+  pg_dump -Fc -d mailbridge --exclude-table-data=sessions --exclude-table-data=rate_limits --exclude-table-data=pending_revocations --exclude-table-data=gmail_app_credentials -f "$new"
   dropdb --if-exists --force restore_test; createdb restore_test
   pg_restore --exit-on-error -d restore_test "$new"
   versions='SELECT count(*) FROM schema_migrations'; a=$(one mailbridge "$versions"); b=$(one restore_test "$versions")
