@@ -1,0 +1,26 @@
+name: Add a mail provider
+description: A provider that is missing from the list, or listed with the wrong settings
+labels: [enhancement]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Provider
+    validations: { required: true }
+  - type: input
+    id: domains
+    attributes:
+      label: The part after the @
+      description: Please don't post your full address.
+      placeholder: example.com
+    validations: { required: true }
+  - type: input
+    id: server
+    attributes:
+      label: IMAP server
+      placeholder: imap.example.com
+  - type: input
+    id: help
+    attributes:
+      label: The provider's own instructions
+      placeholder: https://
