@@ -8,7 +8,9 @@ const PRIVACY: Record<Lang, Doc> = {
   en: {
     title: 'Privacy', since: `In effect from ${DATE}.`, contact: 'Questions, or to use any of these rights:',
     coming: ['Changes from 4 January 2027', 'Mailbridge will also fetch mail over POP, for mailboxes that don’t offer IMAP. POP servers don’t number their messages, so for those mailboxes we will keep a keyed fingerprint of each message for as long as it stays in your old mailbox and 31 days after, not just for 31 days. We will also store whether a mailbox uses IMAP or POP. Nothing changes for the mailboxes you have now.',
-      'When you sign in, we will also ask Google for your basic profile, to show your profile picture next to your address. We will store a small copy of the picture, renew it each time you sign in, and delete it with your account. Google sends your name along with it, which we won’t store.'],
+      'When you sign in, we will also ask Google for your basic profile, to show your profile picture next to your address. We will store a small copy of the picture, renew it each time you sign in, and delete it with your account. Google sends your name along with it, which we won’t store.',
+      'There will be a second way to connect Gmail: an app password that you create in your Google account. Nothing changes if you keep using Google’s own permission. If you choose an app password, we will store it and your Gmail address, to deliver your mail. It opens your whole Gmail, not just adding mail. It is locked in your browser with a key of its own, and only the program that delivers to Gmail can unlock it. That program can only add mail and create the label you chose. It has no way to read, search or delete. But someone who took full control of our running server could misuse an app password to read or delete your Gmail.',
+      'App passwords are left out of our backups. Disconnecting Gmail or deleting your account deletes yours right away. You should then also remove it in your Google account, because we can’t do that for you.'],
     parts: [
       ['Who runs Mailbridge', ['Stanley Owen, an individual, on a home server in Taiwan. Mailbridge is free and makes no money from your data.']],
       ['What we store, and why', [
@@ -38,7 +40,9 @@ const PRIVACY: Record<Lang, Doc> = {
   'zh-TW': {
     title: '隱私權政策', since: `自 ${DATE} 起生效。`, contact: '如有疑問或要行使以上權利，請聯絡：',
     coming: ['自 2027 年 1 月 4 日起的變更', 'Mailbridge 將支援以 POP 收取不提供 IMAP 的信箱。POP 伺服器不會為信件編號，因此對這類信箱，只要信件還在原信箱中，以及離開後的 31 天內，我們都會保留它的加密指紋，而不只是 31 天。我們也會記錄信箱使用的是 IMAP 還是 POP。您現有的信箱不受影響。',
-      '登入時，我們也會向 Google 取得您的基本個人資料，以便在郵件地址旁顯示您的大頭貼。我們會儲存一份小尺寸的圖片，在您每次登入時更新，並在您刪除帳號時一併刪除。Google 會同時提供您的姓名，但我們不會儲存。'],
+      '登入時，我們也會向 Google 取得您的基本個人資料，以便在郵件地址旁顯示您的大頭貼。我們會儲存一份小尺寸的圖片，在您每次登入時更新，並在您刪除帳號時一併刪除。Google 會同時提供您的姓名，但我們不會儲存。',
+      '連結 Gmail 將有第二種方式：使用您在 Google 帳戶中建立的應用程式密碼。如果您繼續使用 Google 本身的權限，一切不變。如果您選擇應用程式密碼，我們會儲存該密碼和您的 Gmail 地址，用於送達信件。它會開放您的整個 Gmail，而不只是新增信件。它會在您的瀏覽器中以專用的金鑰加密，只有負責送信到 Gmail 的程式能解開。該程式只能新增信件和建立您選擇的標籤，無法讀取、搜尋或刪除信件。不過，如果有人完全控制了我們運作中的伺服器，就可能濫用應用程式密碼來讀取或刪除您的 Gmail。',
+      '應用程式密碼不會存入備份。中斷 Gmail 連結或刪除帳號時，您的應用程式密碼會立即刪除。屆時也請到您的 Google 帳戶移除它，這一步我們無法代勞。'],
     parts: [
       ['誰經營 Mailbridge', ['由個人 Stanley Owen 經營，伺服器位於台灣的住家。Mailbridge 免費，也不會利用您的資料獲利。']],
       ['儲存哪些資料、用途為何', [
