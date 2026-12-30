@@ -11,8 +11,10 @@
   NPM_FLAGS = "--no-audit --no-fund"
   VITE_API_URL = "https://mailbridge-api.stanleyowen.com"
   # SHA-256 of the server's public key, printed by deploy/setup.sh. The page
-  # refuses to send a password locked with any other key. Both values are public.
+  # refuses to send a password locked with any other key. All of these are public.
   VITE_KEY_PIN = "9X/GK4MjV1SJ5qwgh2tFNOUPNFejRxXqZQuAPbG3+Ys="
+  # The same for the courier's key, which locks Gmail app passwords.
+  VITE_COURIER_KEY_PIN = "KLHeLUFe11hNsfyBDr4Wx4GJ90614T1bCstVOtp7B6E="
 
 [[redirects]]
   from = "/*"
