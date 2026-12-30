@@ -2,12 +2,16 @@
 import { createHash } from 'node:crypto';
 
 export const GMAIL_SCOPES = ['https://www.googleapis.com/auth/gmail.insert', 'https://www.googleapis.com/auth/gmail.labels'];
+const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const PICTURE_BYTES = 64 * 1024;
 
 export interface GoogleOptions {
   clientId: string; clientSecret: string; redirectUri: string;
   authUrl?: string; tokenUrl?: string; revokeUrl?: string; fetch?: typeof fetch;
 }
-export interface Identity { sub: string; email: string; scopes: string[]; refreshToken?: string }
+/** picture: where Google keeps it. "profile" also brings the person's name, which is ignored on purpose. */
+export interface Identity { sub: string; email: string; scopes: string[]; picture?: string; refreshToken?: string }
+export interface Picture { type: string; image: Buffer }
 export class GoogleError extends Error {}
 
 export type Google = ReturnType<typeof createGoogle>;
@@ -19,7 +23,7 @@ export function createGoogle(o: GoogleOptions) {
       return `${o.authUrl ?? 'https://accounts.google.com/o/oauth2/v2/auth'}?${new URLSearchParams({
         client_id: o.clientId, redirect_uri: o.redirectUri, response_type: 'code', state: p.state, nonce: p.nonce,
         code_challenge: createHash('sha256').update(p.verifier).digest('base64url'), code_challenge_method: 'S256',
-        scope: ['openid', 'email', ...(p.gmailFor ? GMAIL_SCOPES : [])].join(' '),
+        scope: ['openid', 'email', ...(p.gmailFor ? GMAIL_SCOPES : ['profile'])].join(' '),
         ...(p.gmailFor ? { access_type: 'offline', prompt: 'consent', login_hint: p.gmailFor } : { prompt: 'select_account' }),
       })}`;
     },
@@ -37,7 +41,21 @@ export function createGoogle(o: GoogleOptions) {
       if (c.iss !== 'https://accounts.google.com' && c.iss !== 'accounts.google.com') throw new GoogleError('bad_token');
       if (c.aud !== o.clientId || c.nonce !== nonce || typeof c.exp !== 'number' || c.exp * 1000 < Date.now()) throw new GoogleError('bad_token');
       if (typeof c.sub !== 'string' || !c.sub || typeof c.email !== 'string' || c.email_verified !== true) throw new GoogleError('bad_token');
-      return { sub: c.sub, email: c.email, scopes: (t.scope ?? '').split(' '), ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}) };
+      return { sub: c.sub, email: c.email, scopes: (t.scope ?? '').split(' '), ...(typeof c.picture === 'string' && c.picture ? { picture: c.picture } : {}), ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}) };
+    },
+
+    /** Only a decoration, so it never fails: null means there is nothing we can use. */
+    async picture(address: string): Promise<Picture | null> {
+      try {
+        const url = new URL(address);
+        if (url.protocol !== 'https:' || url.port || !url.hostname.endsWith('.googleusercontent.com')) return null;
+        const res = await http(url.href, { redirect: 'error', signal: AbortSignal.timeout(3000) });
+        const type = res.headers.get('content-type') ?? '';
+        if (!res.ok || !res.body || !PICTURE_TYPES.includes(type)) { await res.body?.cancel(); return null; }
+        const parts: Uint8Array[] = []; let size = 0;
+        for await (const part of res.body) { size += part.length; if (size > PICTURE_BYTES) return null; parts.push(part); }
+        return size ? { type, image: Buffer.concat(parts) } : null;
+      } catch { return null; }
     },
 
     async revoke(refreshToken: string): Promise<void> {

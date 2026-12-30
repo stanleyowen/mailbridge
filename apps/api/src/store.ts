@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { transaction, type Client, type Pool } from '@mailbridge/core/db';
+import type { Picture } from './google.ts';
 
 export const MAX_MAILBOXES = 3;
 const SESSION_DAYS = 30;
@@ -56,6 +57,16 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
     async setEmail(id: string, email: string): Promise<void> {
       await pool.query('UPDATE users SET email = $2 WHERE id = $1 AND email <> $2', [id, email]);
     },
+    /** null: they have none at Google any more. */
+    async setPicture(userId: string, p: Picture | null): Promise<void> {
+      if (!p) await pool.query('DELETE FROM pictures WHERE user_id = $1', [userId]);
+      else await pool.query('INSERT INTO pictures (user_id, type, image) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET type = excluded.type, image = excluded.image', [userId, p.type, p.image]);
+    },
+    /** As a data: address, which the website's content policy allows. */
+    async picture(userId: string): Promise<string | null> {
+      const p = (await pool.query('SELECT type, image FROM pictures WHERE user_id = $1', [userId])).rows[0] as Picture | undefined;
+      return p ? `data:${p.type};base64,${p.image.toString('base64')}` : null;
+    },
     async createSession(userId: string): Promise<string> {
       const token = randomBytes(32).toString('base64url');
       await pool.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))', [hashToken(token), userId, SESSION_DAYS]);
@@ -75,10 +86,11 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
       });
     },
     async exportAll(userId: string) {
+      const picture = await this.picture(userId);
       const user = (await pool.query(`SELECT id, google_sub AS "googleId", email, gmail_state AS "gmailState", created_at AS "createdAt" FROM users WHERE id = $1`, [userId])).rows[0];
       const mailboxes = (await pool.query(`SELECT ${MAILBOX}, m.include_days AS "includeDays" FROM mailboxes m WHERE m.user_id = $1 ORDER BY m.created_at`, [userId])).rows;
       const sessions = (await pool.query('SELECT created_at AS "createdAt", expires_at AS "expiresAt" FROM sessions WHERE user_id = $1 ORDER BY created_at', [userId])).rows;
-      return { user, mailboxes, sessions };
+      return { user: { ...user, picture }, mailboxes, sessions };
     },
 
     // --- Gmail ---

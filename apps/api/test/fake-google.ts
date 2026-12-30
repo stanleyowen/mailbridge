@@ -3,7 +3,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-export type Person = { sub: string; email: string };
+export type Person = { sub: string; email: string; picture?: string };
+export const PICTURE = 'https://lh3.googleusercontent.com/a/picture=s96-c';
 export const person = (): Person => { const id = randomUUID(); return { sub: id, email: `${id}@gmail.example` }; };
 
 /** Signs in whoever `next` says, and plays the parts of Gmail the engine uses. */
@@ -11,6 +12,9 @@ export async function fakeGoogle(autoApprove?: Person) {
   const g = {
     url: '', codes: new Map<string, { who: Person; nonce: string; challenge: string; scopes: string[]; claims?: object }>(), revoked: [] as string[],
     labels: [] as { id: string; name: string }[], imports: [] as { token: string; labels: string[]; raw: string }[], close: () => {},
+    picture: { status: 200, type: 'image/png', image: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4v6/iQ14FQ1PUCSObaQA1oQa0kDAA0QAAAABJRU5ErkJggg==', 'base64') },
+    /** Answers for Google's picture server, so the real address check stays in use. Everything else goes out as usual. */
+    fetch: (async (url, init) => String(url) === PICTURE ? new Response(g.picture.image, { status: g.picture.status, headers: { 'content-type': g.picture.type } }) : fetch(url, init)) as typeof fetch,
   };
   const server = createServer((req, res) => {
     if (autoApprove && req.url?.startsWith('/auth?')) { // the consent page, for trying the site by hand
@@ -26,7 +30,7 @@ export async function fakeGoogle(autoApprove?: Person) {
         const c = g.codes.get(form.get('code')!); g.codes.delete(form.get('code')!);
         if (!c || createHash('sha256').update(form.get('code_verifier')!).digest('base64url') !== c.challenge) return json(400, { error: 'invalid_grant' });
         const claims = { iss: 'https://accounts.google.com', aud: 'client', exp: Date.now() / 1000 + 60, nonce: c.nonce, email_verified: true, ...c.who, ...c.claims };
-        return json(200, { access_token: 'a', scope: c.scopes.join(' '), id_token: `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`, ...(c.scopes.length > 2 ? { refresh_token: `rt-${c.who.sub}` } : {}) });
+        return json(200, { access_token: 'a', scope: c.scopes.join(' '), id_token: `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`, ...(c.scopes.some((s) => s.includes('/gmail.')) ? { refresh_token: `rt-${c.who.sub}` } : {}) });
       }
       if (req.url === '/token') return g.revoked.includes(form.get('refresh_token')!) ? json(400, { error: 'invalid_grant' }) : json(200, { access_token: form.get('refresh_token'), expires_in: 3600 });
       if (req.url === '/userinfo') return json(200, { sub: req.headers.authorization!.slice('Bearer rt-'.length) });
