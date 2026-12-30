@@ -40,6 +40,12 @@ Google limits unverified apps to 100 people in total, and Mailbridge won't be ve
 - A standard spam-test phrase was not caught.
 - While the Google project is in Testing, permission ends after 7 days.
 
+With an app password over IMAP, tested on 2026-12-30 with `npm run app-password-proof`:
+- A message added to a label and then to the inbox becomes one message with both, also after a new login and with a Chinese label.
+- The same message sent twice was kept once. Not relied on.
+- Small messages take about 0.7 seconds, 25 MB took 32, and the largest message Gmail accepts is 34 MB. Five logins at once worked.
+- The date and "already read" are kept.
+
 ## Development
 Needs Node 22.17+ and Docker.
 ```

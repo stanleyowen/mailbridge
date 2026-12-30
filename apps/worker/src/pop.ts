@@ -17,7 +17,7 @@ const MAX_LINE = 4096;
 const KEEP_HEADER = 64 * 1024;
 const MAX_HEADER = 64 * 2 ** 20; // read and thrown away beyond KEEP_HEADER
 const COMMAND_MS = 120_000;
-const IDLE_MS = 150_000; // longer than a delivery to Gmail may take, because we don't read meanwhile
+const IDLE_MS = 270_000; // longer than a delivery to Gmail may take, because we don't read meanwhile
 /** Commands sent ahead, if the server allows it. */
 const PIPELINE = 20;
 /** A message without any date counts as new: a rare duplicate beats a lost message. */

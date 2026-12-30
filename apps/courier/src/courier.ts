@@ -15,7 +15,7 @@ export interface CourierOptions {
   /** Shared with the worker only. */
   token: string;
   log?: (event: string, fields?: Record<string, string | number>) => void;
-  /** Bytes: one message, all messages in memory together, and one person's day. Google stops at 500 MB a day. */
+  /** Bytes: one message (what Gmail announces as its limit), all messages in memory together, and one person's day. Google stops at 500 MB a day. */
   maxMessage?: number; maxHeld?: number; maxDay?: number;
   idleMs?: number; tryMs?: number; retryLoginMs?: number;
 }
@@ -34,7 +34,7 @@ export function sentAt(raw: Buffer, now = Date.now()): Date | undefined {
 }
 
 export function createCourier(o: CourierOptions) {
-  const { store, log = () => {}, maxMessage = 50 * 2 ** 20, maxHeld = 128 * 2 ** 20, maxDay = 450 * 2 ** 20, idleMs = 60_000, tryMs = 1_500, retryLoginMs = 60_000 } = o;
+  const { store, log = () => {}, maxMessage = 34 * 2 ** 20, maxHeld = 128 * 2 ** 20, maxDay = 450 * 2 ** 20, idleMs = 60_000, tryMs = 1_500, retryLoginMs = 60_000 } = o;
   const sessions = new Map<string, Session>();
   const days = new Map<string, number>(); let today = '';
   if (o.token.length < 32) throw new Error('the token is too short');
@@ -113,7 +113,7 @@ export function createCourier(o: CourierOptions) {
     } catch (e) { done(); throw e instanceof CourierError ? e : new CourierError('message', 'source_read_failed'); }
   }
 
-  const server = createServer({ maxHeaderSize: 8192, headersTimeout: 10_000, requestTimeout: 130_000 }, (req, res) => {
+  const server = createServer({ maxHeaderSize: 8192, headersTimeout: 10_000, /* longer than the worker waits, so that one decides */ requestTimeout: 300_000 }, (req, res) => {
     const text = (name: string) => { const v = req.headers[name]; return typeof v === 'string' ? Buffer.from(v, 'base64url').toString() : undefined; };
     const answer = (status: number, body: object) => { if (!res.headersSent && !res.destroyed) res.writeHead(status, { 'content-type': 'application/json', ...(req.complete ? {} : { connection: 'close' }) }).end(JSON.stringify(body)); };
     void (async () => {
