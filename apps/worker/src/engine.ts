@@ -43,7 +43,7 @@ export function createEngine({ store, gmail, hashKey, now = Date.now, deliveryTi
      * `signal` stops at once; `draining` stops after the message being sent.
      * `to` is the way into Gmail, and `access` what it needs: a refresh token, or an address for the courier.
      */
-    async check(m: Mailbox, lease: Lease, src: Source, access: string, signal: AbortSignal, draining = () => false, to: Pick<Gmail, 'deliver' | 'ensureLabel' | 'labelsByName'> = gmail): Promise<CheckResult> {
+    async check(m: Mailbox, lease: Lease, src: Source, access: string, signal: AbortSignal, draining = () => false, to: Pick<Gmail, 'deliver' | 'ensureLabel' | 'labelsByName' | 'timeoutMs'> = gmail): Promise<CheckResult> {
       await src.prepare?.((ids) => store.numberPop(m, lease, startDate(m),
         ids.map((id) => createHmac('sha256', hashKey).update(JSON.stringify(['uidl', m.id, id])).digest().subarray(0, 16))));
       const v = src.uidValidity;
@@ -63,7 +63,7 @@ export function createEngine({ store, gmail, hashKey, now = Date.now, deliveryTi
 
       /** False if this message failed on its own account; others can continue. */
       async function send(uid: number, key: Buffer, seen: boolean): Promise<boolean> {
-        const slow = AbortSignal.timeout(deliveryTimeoutMs);
+        const slow = AbortSignal.timeout(to.timeoutMs ?? deliveryTimeoutMs);
         const either = AbortSignal.any([signal, slow]);
         try {
           const content = await src.download(uid).catch(() => { throw new SyncError('message', 'source_read_failed'); });
