@@ -4,10 +4,14 @@ import { createHash } from 'node:crypto';
 export const GMAIL_SCOPES = ['https://www.googleapis.com/auth/gmail.insert', 'https://www.googleapis.com/auth/gmail.labels'];
 const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const PICTURE_BYTES = 64 * 1024;
+/** The privacy policy announces pictures from this day, so nothing is asked for or kept before it. */
+const PICTURES_FROM = Date.parse('2027-01-04T00:00:00+08:00');
 
 export interface GoogleOptions {
   clientId: string; clientSecret: string; redirectUri: string;
   authUrl?: string; tokenUrl?: string; revokeUrl?: string; fetch?: typeof fetch;
+  /** Tests only. */
+  picturesFrom?: number;
 }
 /** picture: where Google keeps it. "profile" also brings the person's name, which is ignored on purpose. */
 export interface Identity { sub: string; email: string; scopes: string[]; picture?: string; refreshToken?: string }
@@ -16,14 +20,14 @@ export class GoogleError extends Error {}
 
 export type Google = ReturnType<typeof createGoogle>;
 export function createGoogle(o: GoogleOptions) {
-  const http = o.fetch ?? fetch;
+  const http = o.fetch ?? fetch; const pictures = () => Date.now() >= (o.picturesFrom ?? PICTURES_FROM);
   return {
     /** hint: the signed-in user's address, so Google offers the right account. Only for the Gmail step. */
     authUrl(p: { state: string; nonce: string; verifier: string; gmailFor?: string }): string {
       return `${o.authUrl ?? 'https://accounts.google.com/o/oauth2/v2/auth'}?${new URLSearchParams({
         client_id: o.clientId, redirect_uri: o.redirectUri, response_type: 'code', state: p.state, nonce: p.nonce,
         code_challenge: createHash('sha256').update(p.verifier).digest('base64url'), code_challenge_method: 'S256',
-        scope: ['openid', 'email', ...(p.gmailFor ? GMAIL_SCOPES : ['profile'])].join(' '),
+        scope: ['openid', 'email', ...(p.gmailFor ? GMAIL_SCOPES : pictures() ? ['profile'] : [])].join(' '),
         ...(p.gmailFor ? { access_type: 'offline', prompt: 'consent', login_hint: p.gmailFor } : { prompt: 'select_account' }),
       })}`;
     },
@@ -41,7 +45,7 @@ export function createGoogle(o: GoogleOptions) {
       if (c.iss !== 'https://accounts.google.com' && c.iss !== 'accounts.google.com') throw new GoogleError('bad_token');
       if (c.aud !== o.clientId || c.nonce !== nonce || typeof c.exp !== 'number' || c.exp * 1000 < Date.now()) throw new GoogleError('bad_token');
       if (typeof c.sub !== 'string' || !c.sub || typeof c.email !== 'string' || c.email_verified !== true) throw new GoogleError('bad_token');
-      return { sub: c.sub, email: c.email, scopes: (t.scope ?? '').split(' '), ...(typeof c.picture === 'string' && c.picture ? { picture: c.picture } : {}), ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}) };
+      return { sub: c.sub, email: c.email, scopes: (t.scope ?? '').split(' '), ...(pictures() && typeof c.picture === 'string' && c.picture ? { picture: c.picture } : {}), ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}) };
     },
 
     /** Only a decoration, so it never fails: null means there is nothing we can use. */

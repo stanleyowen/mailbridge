@@ -47,7 +47,7 @@ Codes shown to users need a `mb_<code>` text in both languages in `apps/web/src/
 
 **Changed credentials.** The api raises `mailboxes.secret_version` whenever the password or Gmail permission changes. A worker still using the old one stops, and its errors don't count. If the server or username changed, `source_key` differs and the mailbox starts over by date.
 
-**Google sign-in** is two steps: identity first, then the Gmail permission, so people without a place (`waitlist` in the code) never see the second. The first also brings the profile picture: the api keeps a small copy in `pictures`, so the browser never loads anything from Google. The name that comes with it is not stored. Google allows 100 Gmail connections in total, ever, and Mailbridge will stay unverified (`gmail.insert` is a restricted scope, which needs a security assessment every year), so `service.gmail_places_used` never goes down.
+**Google sign-in** is two steps: identity first, then the Gmail permission, so people without a place (`waitlist` in the code) never see the second. The first also brings the profile picture: the api keeps a small copy in `pictures`, so the browser never loads anything from Google. The name that comes with it is not stored. Pictures start on the day the privacy policy names (`PICTURES_FROM` in `google.ts`; remove it once that has passed). Google allows 100 Gmail connections in total, ever, and Mailbridge will stay unverified (`gmail.insert` is a restricted scope, which needs a security assessment every year), so `service.gmail_places_used` never goes down.
 
 **Mail servers are untrusted.** `net-guard.ts` checks every address before connecting, guard containers block private networks as a second layer, and `source.ts` caps the size of answers.
 
