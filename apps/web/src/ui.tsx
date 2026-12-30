@@ -6,6 +6,7 @@ const ICONS = {
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6zM12 14.500v2.500', check: 'M5 12.500l4.500 4.500L19 7.500', arrow: 'M5 12h14M13 6l6 6-6 6', back: 'M19 12H5M11 6l-6 6 6 6',
   out: 'M8 16L17 7M9 7h8v8', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', dots: 'M6 12h.010M12 12h.010M18 12h.010', mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
   store: 'M5 6c0-1.700 3.100-3 7-3s7 1.300 7 3-3.100 3-7 3-7-1.300-7-3zM5 6v12c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3', fetch: 'M12 4v11M7 10.500l5 5 5-5M5 20h14', chevron: 'M6 9l6 6 6-6',
+  settings: 'M4 8h8M16 8h4M4 16h4M12 16h8M14 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM10 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', globe: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17', leave: 'M14 4.500H5v15h9M10 12h10M16.500 8.500L20 12l-3.500 3.500',
   warn: 'M12 8v5M12 16.500h.010M12 3.500L21.500 20h-19z', search: 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM16 16l4 4',
 } as const;
 export function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -21,6 +22,9 @@ export function Link({ to, children, ...rest }: { to: string; children: ReactNod
 
 /** Letters instead of a provider's logo. Decoration: the name always stands next to it. */
 export const Tile = ({ text }: { text: string }) => <span className="tile" data-long={text.length > 2 || undefined} aria-hidden="true">{text}</span>;
+
+/** The person's Google picture, or the first letter of their address. Decoration: the address always stands next to it. */
+export const Avatar = ({ email, picture }: { email: string; picture: string | null }) => picture ? <img className="avatar" src={picture} alt="" /> : <span className="avatar" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</span>;
 
 export function Dialog({ title, step, onClose, children }: { title: string; step?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -41,7 +45,7 @@ export function Dialog({ title, step, onClose, children }: { title: string; step
 }
 
 /** A button that shows more buttons. Closes on a choice, a click elsewhere, or Escape. */
-export function Menu({ label, children }: { label: string; children: ReactNode }) {
+export function Menu({ label, face, head, children }: { label: string; face?: ReactNode; head?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null); const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -53,8 +57,8 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
   }, [open]);
   return (
     <div className="menu" ref={box} onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-      <button type="button" className="icon" ref={button} aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="dots" /></button>
-      {open && <div className="menu-items" onClick={() => { setOpen(false); button.current?.focus(); }}>{children}</div>}
+      <button type="button" className="icon" ref={button} aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>{face ?? <Icon name="dots" />}</button>
+      {open && <div className="menu-items">{head}<div onClick={() => { setOpen(false); button.current?.focus(); }}>{children}</div></div>}
     </div>
   );
 }

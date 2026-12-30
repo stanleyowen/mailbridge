@@ -20,7 +20,7 @@ export const zh: Record<Key, string> = {
   how2Title: '新增另一個信箱', how2: '選擇信箱業者並輸入密碼。密碼送出前，瀏覽器就會先加密。',
   how3Title: '全部在 Gmail 裡看', how3: '新信件通常幾秒內就會送達，較舊的伺服器約需一分鐘。標籤會告訴您信件來自哪個信箱。',
   useTitle: 'Mailbridge 如何使用您的 Google 帳戶', useText: 'Mailbridge 只要求三項資料與權限，而且只用於把信件帶進您的 Gmail。',
-  use1Title: '您的 Google 郵件地址', use1: '用於登入，並確保信件只會送到您自己的帳戶。',
+  use1Title: '您的 Google 郵件地址與大頭貼', use1: '用於登入、顯示目前使用的帳戶，並確保信件只會送到您自己的帳戶。',
   use2Title: '新增信件到 Gmail', use2: '把另一個信箱的新信件複製到您的 Gmail。Mailbridge 無法藉此讀取、搜尋或刪除 Gmail 裡的信件。',
   use3Title: '管理標籤', use3: '尋找或建立您選擇的標籤，讓您知道每封信來自哪個信箱。',
   useLimits: '您的 Google 資料不會出售，也不會用於廣告。Mailbridge 只負責複製郵件，沒有任何 AI 功能，也不會產生或編輯圖片。', usePolicy: '閱讀隱私權政策',
@@ -49,7 +49,7 @@ export const zh: Record<Key, string> = {
   faq7: '可以自行架設嗎？', faq7Text: '可以。程式碼已開放，一台小型伺服器就能運作。', faq7Link: 'GitHub 上的說明',
   endTitle: '把信件集中在一起。',
 
-  mailboxes: '信箱', account: '帳號',
+  mailboxes: '信箱', settings: '設定', accMenu: '{email} 的帳號選單', accSignedIn: '目前登入',
   overGood: '一切運作正常', overOne: '有 1 個信箱需要您處理', overMany: '有 {n} 個信箱需要您處理', overTrouble: '有信箱暫時無法連線', overChecking: '正在檢查您的信箱', overPaused: '已全部暫停', overGmail: '信件暫停送達',
   overSetup: '開始在 Gmail 收信', connectedTo: '送達 {email}',
   setupLabel: '設定步驟', setGmail: '連結 Gmail', setBox: '新增信箱', setBoxText: '選擇您想在 Gmail 收信的信箱，最多可新增 3 個。', setFirst: '第一次檢查', setFirstText: 'Mailbridge 會登入並尋找新信件，需要幾秒鐘。', setDone: '已完成',
@@ -62,8 +62,8 @@ export const zh: Record<Key, string> = {
   copied: '已複製 {n} 封', failedMail: '{n} 封無法複製', pause: '暫停', resume: '繼續', edit: '編輯名稱和標籤', changePassword: '更改密碼', enterPassword: '輸入密碼', remove: '移除', more: '{name} 的更多選項',
   removeTitle: '要移除 {name} 嗎？', removeText: '密碼會被刪除，也不再複製新信件。已在 Gmail 的信件會保留。',
 
-  accGmail: 'Gmail', accGmailNone: '尚未連結', renew: '更新連結', disconnect: '中斷連結', disconnectTitle: '要中斷 Gmail 連結嗎？', disconnectText: '重新連結前不會再收到信件，信箱設定會保留。',
-  accSession: '登入狀態', accSessionText: '目前以 {email} 登入。登出後仍會繼續收信。', signOut: '登出', signOutAll: '登出所有裝置',
+  accGmailGood: '信件會送到這裡', accGmailNone: '尚未連結 Gmail', renew: '更新連結', disconnect: '中斷連結', disconnectTitle: '要中斷 Gmail 連結嗎？', disconnectText: '重新連結前不會再收到信件，信箱設定會保留。',
+  accSession: '已登入的裝置', accSessionText: '登出所有裝置，包括目前這一台。登出後仍會繼續收信。', signOut: '登出', signOutAll: '登出所有裝置',
   accData: '您的資料', accDataText: '您的帳號、信箱和登入紀錄，合併為一個檔案。不含已加密的密碼和信件指紋。', exportData: '下載',
   accDelete: '刪除帳號', accDeleteText: '立即移除您的信箱、密碼和設定。', deleteAccount: '刪除帳號',
   deleteAccountTitle: '要刪除帳號嗎？', deleteAccountText: '您的信箱設定和已儲存的密碼會立即刪除，Mailbridge 也會放棄 Gmail 存取權。已複製的信件會留在 Gmail。',
