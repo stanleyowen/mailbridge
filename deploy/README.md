@@ -16,7 +16,7 @@ Containers on any Linux machine with Docker, reached through a Cloudflare Tunnel
 
 ## First time
 1. `./deploy/stage.sh /path/to/mailbridge`, then in that folder `./setup.sh`. It makes the keys in `secrets/` and prints `VITE_KEY_PIN` for `netlify.toml`.
-2. Google Cloud: a Web client with redirect `https://<api address>/callback`. Put its secret in `secrets/google_client_secret` (`chmod 600`).
+2. Google Cloud: a Web client with redirect `https://<api address>/callback`. Put its secret in `secrets/google_client_secret` (`chmod 600`). Under Data Access, list the permissions the api asks for: `openid`, `email`, `profile`, `gmail.insert` and `gmail.labels`.
 3. `cp .env.example .env && chmod 600 .env`, then fill it in. For other addresses than the defaults, also set `ORIGIN` and `API_ORIGIN`. Both must be under the same domain.
 4. Optional alerts: put a Discord webhook address in `secrets/discord_url` and your own Google address in `ALERT_ACCOUNTS`.
 5. Cloudflare: Networks > Tunnels > create one, public hostname `<api address>` to `http://api:8787`.
