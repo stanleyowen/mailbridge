@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" role="img" aria-labelledby="t">
+  <title id="t">Any mailbox, inside Gmail. Letters from a school, a work and a family mailbox cross a bridge into one Gmail inbox.</title>
+  <style>
+    text { font-family: "Geist Variable", Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #101713; }
+    .still { display: none; }
+    @media (prefers-reduced-motion: reduce) { .moving { display: none; } .still { display: inline; } }
+  </style>
+  <rect width="1280" height="540" rx="28" fill="#0b6b53"/>
+  <text x="62" y="134" font-size="88" font-weight="600" letter-spacing="-3" style="fill:#fff">Any mailbox, inside Gmail.</text>
+  <g fill="none" stroke="#fff" stroke-linecap="round">
+    <path stroke-width="2" opacity=".28" d="M388 470h56M476 470h180M690 470h74M430 496h120M592 496h210M520 520h150"/>
+    <path stroke-width="2" opacity=".55" d="M372 345V370M398 316V370M424 274V370M477 253V370M504 286V370M532 312V370M559 330V370M586 341V370M613 345V370M640 341V370M667 330V370M694 312V370M722 286V370M749 253V370M802 274V370M828 316V370M854 345V370"/>
+    <path stroke-width="4" d="M450 212Q412 326 340 370M450 212Q613 478 776 212M776 212Q814 326 886 370"/>
+    <path stroke-width="9" d="M450 204V446M776 204V446"/>
+    <path stroke-width="4" d="M234 290C290 290 284 370 340 370M234 450C290 450 284 370 340 370"/>
+    <path stroke-width="6" d="M234 370H886"/>
+  </g>
+  <g class="moving">
+    <g><rect x="-21" y="-14" width="42" height="28" rx="5" fill="#fff" stroke="#0b6b53" stroke-width="2"/><path d="M-16-8 0 4 16-8" fill="none" stroke="#0b6b53" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><animateMotion dur="6s" begin="0s" repeatCount="indefinite" path="M205 290H234C290 290 284 370 340 370H915" calcMode="spline" keyPoints="0;1;1" keyTimes="0;.5;1" keySplines=".45 .1 .55 .9;0 0 1 1"/></g>
+    <g><rect x="-21" y="-14" width="42" height="28" rx="5" fill="#fff" stroke="#0b6b53" stroke-width="2"/><path d="M-16-8 0 4 16-8" fill="none" stroke="#0b6b53" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><animateMotion dur="6s" begin="-4s" repeatCount="indefinite" path="M205 370H234H915" calcMode="spline" keyPoints="0;1;1" keyTimes="0;.5;1" keySplines=".45 .1 .55 .9;0 0 1 1"/></g>
+    <g><rect x="-21" y="-14" width="42" height="28" rx="5" fill="#fff" stroke="#0b6b53" stroke-width="2"/><path d="M-16-8 0 4 16-8" fill="none" stroke="#0b6b53" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><animateMotion dur="6s" begin="-2s" repeatCount="indefinite" path="M205 450H234C290 450 284 370 340 370H915" calcMode="spline" keyPoints="0;1;1" keyTimes="0;.5;1" keySplines=".45 .1 .55 .9;0 0 1 1"/></g>
+  </g>
+  <g class="still"><g transform="translate(395 370)"><rect x="-21" y="-14" width="42" height="28" rx="5" fill="#fff" stroke="#0b6b53" stroke-width="2"/><path d="M-16-8 0 4 16-8" fill="none" stroke="#0b6b53" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(613 370)"><rect x="-21" y="-14" width="42" height="28" rx="5" fill="#fff" stroke="#0b6b53" stroke-width="2"/><path d="M-16-8 0 4 16-8" fill="none" stroke="#0b6b53" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(831 370)"><rect x="-21" y="-14" width="42" height="28" rx="5" fill="#fff" stroke="#0b6b53" stroke-width="2"/><path d="M-16-8 0 4 16-8" fill="none" stroke="#0b6b53" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+  <rect x="64" y="259" width="170" height="62" rx="16" fill="#fff"/><rect x="75" y="270" width="40" height="40" rx="11" fill="#e3efe9"/><text x="95" y="297" font-size="20" font-weight="600" text-anchor="middle" style="fill:#0b6b53">S</text><text x="129" y="298" font-size="23" font-weight="500">School</text>
+  <rect x="64" y="339" width="170" height="62" rx="16" fill="#fff"/><rect x="75" y="350" width="40" height="40" rx="11" fill="#e3efe9"/><text x="95" y="377" font-size="20" font-weight="600" text-anchor="middle" style="fill:#0b6b53">W</text><text x="129" y="378" font-size="23" font-weight="500">Work</text>
+  <rect x="64" y="419" width="170" height="62" rx="16" fill="#fff"/><rect x="75" y="430" width="40" height="40" rx="11" fill="#e3efe9"/><text x="95" y="457" font-size="20" font-weight="600" text-anchor="middle" style="fill:#0b6b53">F</text><text x="129" y="458" font-size="23" font-weight="500">Family</text>
+  <rect x="886" y="222" width="330" height="284" rx="20" fill="#fff"/>
+  <text x="910" y="260" font-size="22" font-weight="600">Inbox</text><text x="1192" y="260" font-size="17" text-anchor="end" style="fill:#55615b">you@gmail.com</text>
+  <g class="moving"><rect x="886" y="278" width="330" height="76" fill="#cfe6dc" opacity="0"><animate attributeName="opacity" dur="6s" begin="0s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;.46;.5;.8;1"/></rect></g>
+  <path d="M886 278h330" stroke="#dfe4dd" stroke-width="1.5"/><text x="910" y="311" font-size="19" font-weight="600">Registrar’s Office</text><text x="910" y="336" font-size="17" style="fill:#55615b">Course selection opens Monday</text>
+  <rect x="1124" y="292" width="68" height="26" rx="8" fill="#e3efe9"/><text x="1158.0" y="310" font-size="15" font-weight="500" text-anchor="middle" style="fill:#0b6b53">School</text>
+  <g class="moving"><rect x="886" y="354" width="330" height="76" fill="#cfe6dc" opacity="0"><animate attributeName="opacity" dur="6s" begin="-4s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;.46;.5;.8;1"/></rect></g>
+  <path d="M886 354h330" stroke="#dfe4dd" stroke-width="1.5"/><text x="910" y="387" font-size="19" font-weight="600">Team calendar</text><text x="910" y="412" font-size="17" style="fill:#55615b">Meeting moved to 15:00</text>
+  <rect x="1138" y="368" width="54" height="26" rx="8" fill="#e3efe9"/><text x="1165.0" y="386" font-size="15" font-weight="500" text-anchor="middle" style="fill:#0b6b53">Work</text>
+  <g class="moving"><path d="M886 430h330v56a20 20 0 0 1-20 20H906a20 20 0 0 1-20-20z" fill="#cfe6dc" opacity="0"><animate attributeName="opacity" dur="6s" begin="-2s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;.46;.5;.8;1"/></path></g>
+  <path d="M886 430h330" stroke="#dfe4dd" stroke-width="1.5"/><text x="910" y="463" font-size="19" font-weight="600">Grandma</text><text x="910" y="488" font-size="17" style="fill:#55615b">Photos from Sunday</text>
+  <rect x="1128" y="444" width="64" height="26" rx="8" fill="#e3efe9"/><text x="1160.0" y="462" font-size="15" font-weight="500" text-anchor="middle" style="fill:#0b6b53">Family</text>
+</svg>
