@@ -4,7 +4,7 @@
 #   admin   updates the database, then idles      database only
 #   api     accounts                              database, Google
 #   worker  the only one with the private key     database, Google, mail servers
-#   courier the only one with the app-password key  database, imap ports, asked by the worker only
+#   courier the only one with the courier key     database, port 993; only the worker may ask it
 #   monitor alerts on Discord                     database, port 443
 #   backup  nightly, each one test-restored       database only
 #
