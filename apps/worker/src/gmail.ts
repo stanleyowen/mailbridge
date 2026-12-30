@@ -4,6 +4,8 @@ import { SyncError } from './errors.ts';
 
 export interface OutgoingMessage { content: Readable; labelIds: string[] }
 export interface Gmail {
+  /** Labels go by name, so there is no id to look up or remember. */
+  labelsByName?: true;
   deliver(userId: string, refreshToken: string, message: OutgoingMessage, signal: AbortSignal): Promise<void>;
   /** The id of the label with this name, creating it if needed. */
   ensureLabel(userId: string, refreshToken: string, name: string, signal: AbortSignal): Promise<string>;

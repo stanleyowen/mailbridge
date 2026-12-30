@@ -13,7 +13,7 @@ import { importSealingKey, localUnwrapper, seal } from '@mailbridge/core/seal';
 import type { SourceOptions } from '../src/connect.ts';
 
 const PG = 'postgres://postgres:dev@127.0.0.1:55432';
-export const IMAP = { host: '127.0.0.1', port: 55993, popPort: 55995, password: 'dev' };
+export const IMAP = { host: '127.0.0.1', port: 55993, popPort: 55995, password: 'dev', appPassword: 'abcdabcdabcdabcd' };
 
 export async function createDb() {
   const name = `t_${randomBytes(6).toString('hex')}`;
@@ -23,7 +23,7 @@ export async function createDb() {
   await migrate(admin);
   const as = (role: string) => `${PG}/${name}?options=${encodeURIComponent(`-c role=${role}`)}`;
   return {
-    admin, workerUrl: as('mailbridge_worker'), apiUrl: as('mailbridge_api'), monitorUrl: as('mailbridge_monitor'),
+    admin, workerUrl: as('mailbridge_worker'), apiUrl: as('mailbridge_api'), monitorUrl: as('mailbridge_monitor'), courierUrl: as('mailbridge_courier'),
     async drop() { await admin.end(); await root.query(`DROP DATABASE ${name} WITH (FORCE)`); await root.end(); },
   };
 }

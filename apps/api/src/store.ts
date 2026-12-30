@@ -8,7 +8,7 @@ const HOLD_MINUTES = 15;
 /** The worker stops after 3 refused logins. New or changed passwords get one try, so the answer comes at once. */
 const ONE_TRY_LEFT = 2;
 
-export interface User { id: string; google_sub: string; email: string; gmail_state: 'none' | 'waitlist' | 'connected' | 'revoked'; created_at: Date }
+export interface User { id: string; google_sub: string; email: string; gmail_state: 'none' | 'waitlist' | 'connected' | 'revoked'; gmail_method: 'oauth' | 'app_password'; created_at: Date }
 export interface NewMailbox { sealed: string; name: string; label: string | null; includeDays: number; protocol: 'imap' | 'pop' }
 
 const hashToken = (t: string) => createHash('sha256').update(t).digest();
@@ -47,7 +47,7 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
 
     // --- accounts ---
     async userBySub(sub: string): Promise<User | null> {
-      return (await pool.query('SELECT id, google_sub, email, gmail_state, created_at FROM users WHERE google_sub = $1', [sub])).rows[0] ?? null;
+      return (await pool.query('SELECT id, google_sub, email, gmail_state, gmail_method, created_at FROM users WHERE google_sub = $1', [sub])).rows[0] ?? null;
     },
     async signUp(sub: string, email: string, early = false): Promise<string | null> {
       const r = await pool.query(`INSERT INTO users (google_sub, email) SELECT $1, $2 FROM service WHERE signups_open OR $3
@@ -73,7 +73,7 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
       return token;
     },
     async session(token: string): Promise<User | null> {
-      return (await pool.query(`SELECT u.id, u.google_sub, u.email, u.gmail_state, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id
+      return (await pool.query(`SELECT u.id, u.google_sub, u.email, u.gmail_state, u.gmail_method, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = $1 AND s.expires_at > now()`, [hashToken(token)])).rows[0] ?? null;
     },
     async endSession(token: string): Promise<void> { await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]); },
@@ -87,7 +87,7 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
     },
     async exportAll(userId: string) {
       const picture = await this.picture(userId);
-      const user = (await pool.query(`SELECT id, google_sub AS "googleId", email, gmail_state AS "gmailState", created_at AS "createdAt" FROM users WHERE id = $1`, [userId])).rows[0];
+      const user = (await pool.query(`SELECT id, google_sub AS "googleId", email, gmail_state AS "gmailState", gmail_method AS "gmailMethod", created_at AS "createdAt" FROM users WHERE id = $1`, [userId])).rows[0];
       const mailboxes = (await pool.query(`SELECT ${MAILBOX}, m.include_days AS "includeDays" FROM mailboxes m WHERE m.user_id = $1 ORDER BY m.created_at`, [userId])).rows;
       const sessions = (await pool.query('SELECT created_at AS "createdAt", expires_at AS "expiresAt" FROM sessions WHERE user_id = $1 ORDER BY created_at', [userId])).rows;
       return { user: { ...user, picture }, mailboxes, sessions };
@@ -120,7 +120,8 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
           await c.query('UPDATE service SET gmail_places_used = gmail_places_used + 1');
         }
         await c.query(`INSERT INTO gmail_credentials (user_id, sealed) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET sealed = $2, updated_at = now()`, [user.id, sealed]);
-        await c.query(`UPDATE users SET gmail_state = 'connected', gmail_place = 'used', place_held_until = NULL WHERE id = $1`, [user.id]);
+        await c.query(`UPDATE users SET gmail_state = 'connected', gmail_method = 'oauth', gmail_place = 'used', place_held_until = NULL WHERE id = $1`, [user.id]);
+        await c.query('DELETE FROM gmail_app_credentials WHERE user_id = $1', [user.id]);
         // Revoking an older permission would also end this new one.
         await c.query('DELETE FROM pending_revocations WHERE google_sub = $1', [user.google_sub]);
         await c.query('UPDATE mailboxes SET next_check_at = now(), failures = 0, last_error = NULL, secret_version = secret_version + 1 WHERE user_id = $1', [user.id]);
@@ -131,7 +132,27 @@ export function createApiStore(pool: Pool, limitKey: Buffer) {
       await transaction(pool, async (c) => {
         await c.query(`UPDATE users SET gmail_state = 'none' WHERE id = $1 AND gmail_state IN ('connected', 'revoked')`, [userId]);
         await c.query('SELECT release_gmail($1)', [userId]);
+        await c.query('DELETE FROM gmail_app_credentials WHERE user_id = $1', [userId]);
       });
+    },
+    /** Takes none of Google's places. False if Google's permission is in use: that one is safer, so it has to be given up on purpose. */
+    async saveAppPassword(userId: string, sealed: string): Promise<boolean> {
+      return transaction(pool, async (c) => {
+        const { rows: [u] } = await c.query('SELECT gmail_state, gmail_method FROM users WHERE id = $1 FOR UPDATE', [userId]);
+        if (!u || (u.gmail_state === 'connected' && u.gmail_method === 'oauth')) return false;
+        await c.query('SELECT release_gmail($1)', [userId]);
+        await c.query(`INSERT INTO gmail_app_credentials (user_id, sealed) VALUES ($1, $2)
+          ON CONFLICT (user_id) DO UPDATE SET sealed = $2, updated_at = now(), checked_at = NULL, error = NULL`, [userId, sealed]);
+        await c.query(`UPDATE users SET gmail_state = 'connected', gmail_method = 'app_password', place_held_until = NULL,
+          gmail_place = CASE WHEN gmail_place = 'used' THEN 'used' ELSE 'none' END WHERE id = $1`, [userId]);
+        // Mailboxes from before app passwords have to ask for their password once more; one try is enough to find out.
+        await c.query('UPDATE mailboxes SET next_check_at = now(), failures = 0, last_error = NULL, auth_failures = $2, secret_version = secret_version + 1 WHERE user_id = $1', [userId, ONE_TRY_LEFT]);
+        return true;
+      });
+    },
+    /** What the courier found out. null if there is no app password. */
+    async appPassword(userId: string): Promise<{ checkedAt: string | null; error: string | null } | null> {
+      return (await pool.query('SELECT checked_at AS "checkedAt", error FROM gmail_app_credentials WHERE user_id = $1', [userId])).rows[0] ?? null;
     },
 
     // --- mailboxes: always limited to their owner ---

@@ -82,9 +82,10 @@ export function createStore(pool: Pool, { leaseSeconds = 30, sendingSeconds = 18
     async reload(id: string): Promise<Mailbox | null> {
       return (await pool.query(`SELECT ${COLUMNS} FROM mailboxes m JOIN users u ON u.id = m.user_id WHERE ${RUNNABLE} AND m.id = $1`, [id])).rows[0] ?? null;
     },
-    async credentials(m: Mailbox): Promise<{ mailbox: string; gmail: string } | null> {
-      return (await pool.query(`SELECT c.sealed AS mailbox, g.sealed AS gmail FROM mailbox_credentials c, gmail_credentials g
-        WHERE c.mailbox_id = $1 AND g.user_id = $2`, [m.id, m.user_id])).rows[0] ?? null;
+    /** gmail is null for people who use an app password: that one is for the courier only. */
+    async credentials(m: Mailbox): Promise<{ mailbox: string; gmail: string | null; method: 'oauth' | 'app_password' } | null> {
+      return (await pool.query(`SELECT c.sealed AS mailbox, g.sealed AS gmail, u.gmail_method AS method FROM mailbox_credentials c
+        JOIN users u ON u.id = $2 LEFT JOIN gmail_credentials g ON g.user_id = u.id WHERE c.mailbox_id = $1`, [m.id, m.user_id])).rows[0] ?? null;
     },
     /**
      * Remembers which account this is. If the user points it at another one, old

@@ -41,14 +41,15 @@ export function createEngine({ store, gmail, hashKey, now = Date.now, deliveryTi
     /**
      * One pass over a mailbox. Throws SyncError if the pass could not finish.
      * `signal` stops at once; `draining` stops after the message being sent.
+     * `to` is the way into Gmail, and `access` what it needs: a refresh token, or an address for the courier.
      */
-    async check(m: Mailbox, lease: Lease, src: Source, refreshToken: string, signal: AbortSignal, draining = () => false): Promise<CheckResult> {
+    async check(m: Mailbox, lease: Lease, src: Source, access: string, signal: AbortSignal, draining = () => false, to: Pick<Gmail, 'deliver' | 'ensureLabel' | 'labelsByName'> = gmail): Promise<CheckResult> {
       await src.prepare?.((ids) => store.numberPop(m, lease, startDate(m),
         ids.map((id) => createHmac('sha256', hashKey).update(JSON.stringify(['uidl', m.id, id])).digest().subarray(0, 16))));
       const v = src.uidValidity;
-      let labelId = m.label_id;
+      let labelId = to.labelsByName ? m.label_name : m.label_id;
       if (m.label_name && !labelId) {
-        labelId = await gmail.ensureLabel(m.user_id, refreshToken, m.label_name, AbortSignal.any([signal, AbortSignal.timeout(20_000)]));
+        labelId = await to.ensureLabel(m.user_id, access, m.label_name, AbortSignal.any([signal, AbortSignal.timeout(20_000)]));
         await store.setLabel(m, lease, labelId);
       }
       let last = m.last_uid;
@@ -69,7 +70,7 @@ export function createEngine({ store, gmail, hashKey, now = Date.now, deliveryTi
           if (!content) { await store.forget(m, v, uid); return true; } // deleted at the source meanwhile
           try {
             const labelIds = ['INBOX', ...(seen ? [] : ['UNREAD']), ...(labelId ? [labelId] : [])];
-            await gmail.deliver(m.user_id, refreshToken, { content, labelIds }, either);
+            await to.deliver(m.user_id, access, { content, labelIds }, either);
           } finally {
             content.destroy();
           }

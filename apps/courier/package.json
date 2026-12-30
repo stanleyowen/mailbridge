@@ -1,0 +1,4 @@
+{
+  "name": "@mailbridge/courier", "version": "0.1.0", "private": true, "license": "AGPL-3.0-only", "type": "module",
+  "dependencies": { "@mailbridge/core": "0.1.0", "imapflow": "^2.15.2" }
+}
