@@ -1,6 +1,6 @@
 /**
  * The only part that logs in as the database owner. Updates the schema and the
- * three limited logins, says it is ready, then holds nothing open.
+ * four limited logins, says it is ready, then holds nothing open.
  */
 import { writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -14,11 +14,13 @@ for (let tries = 1; ; tries++) {
 }
 const applied = await migrate(pool);
 for (const name of applied) log('migrated', { name });
-for (const role of ['mailbridge_api', 'mailbridge_worker', 'mailbridge_monitor']) {
+for (const role of ['mailbridge_api', 'mailbridge_worker', 'mailbridge_monitor', 'mailbridge_courier']) {
   // ALTER ROLE takes no parameters, so let the server do the quoting.
   const { rows } = await pool.query(`SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', $1::text, $2::text) AS sql`, [role, secret(`${role.toUpperCase()}_PASSWORD`)]);
   await pool.query(rows[0].sql);
 }
+// App passwords are left out of backups. After a restore, tell their owners to enter them again.
+await pool.query(`UPDATE users u SET gmail_state = 'revoked' WHERE gmail_method = 'app_password' AND gmail_state = 'connected' AND NOT EXISTS (SELECT FROM gmail_app_credentials a WHERE a.user_id = u.id)`);
 await pool.end();
 log('database_ready', { migrations: applied.length });
 writeFileSync(setting('READY_FILE', '/tmp/ready'), '');

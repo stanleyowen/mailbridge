@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { log, quietCrashes, secret, secretBytes, setting } from '@mailbridge/core/config';
 import { createPool } from '@mailbridge/core/db';
 import { cachingUnwrapper, localUnwrapper } from '@mailbridge/core/seal';
+import { createCourierClient } from './courier.ts';
 import { createEngine } from './engine.ts';
 import { createGmail } from './gmail.ts';
 import { createSourceOpener } from './source.ts';
@@ -17,6 +18,7 @@ const store = createStore(pool);
 const gmail = createGmail({ clientId: setting('GOOGLE_CLIENT_ID'), clientSecret: secret('GOOGLE_CLIENT_SECRET') });
 const worker = createWorker({
   store, log, gmail, open: createSourceOpener(),
+  ...(process.env.COURIER_URL ? { courier: createCourierClient({ url: process.env.COURIER_URL, token: secret('COURIER_TOKEN') }) } : {}),
   engine: createEngine({ store, gmail, hashKey: secretBytes('HASH_KEY') }),
   unwrapper: cachingUnwrapper(localUnwrapper({ [setting('SEALING_KEY_ID')]: key })),
 });

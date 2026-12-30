@@ -16,7 +16,7 @@ const PAD_TO = 256;
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', { fatal: true });
 
-export type Purpose = 'mailbox' | 'gmail-token';
+export type Purpose = 'mailbox' | 'gmail-token' | 'gmail-app-password';
 /** Who and what a secret belongs to. Opening it with any other context fails. */
 export interface SealContext { purpose: Purpose; userId: string }
 

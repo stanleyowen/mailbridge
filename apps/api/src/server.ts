@@ -15,6 +15,8 @@ export interface ServerOptions {
   earlyAccess?: Set<string>;
   store: ApiStore; google: Google;
   sealingKey: SealingKey; sealingKeyPem: string;
+  /** Gmail app passwords: the courier's key, and who may use them. Left out, they are off. */
+  appPasswords?: { sealingKey: SealingKey; pem: string; only?: Set<string> };
   /** Header with the visitor's address. Only set this behind a proxy that always overwrites it. */
   clientIpHeader?: string;
   log?: (event: string, fields?: Record<string, string | number>) => void;
@@ -79,8 +81,9 @@ export function buildServer(o: ServerOptions): FastifyInstance {
     if (typeof b !== 'object' || b === null || Array.isArray(b) || Object.keys(b).some((k) => !allowed.includes(k))) throw new HttpError(400, 'invalid_request');
     return b as Record<string, unknown>;
   };
-  const sealed = (v: unknown) => {
-    if (!looksSealed(v, o.sealingKey.keyId)) throw new HttpError(400, 'invalid_sealed_password');
+  const appKey = (user: User) => (o.appPasswords && (!o.appPasswords.only || o.appPasswords.only.has(user.email.toLowerCase())) ? o.appPasswords : null);
+  const sealed = (v: unknown, key = o.sealingKey) => {
+    if (!looksSealed(v, key.keyId)) throw new HttpError(400, 'invalid_sealed_password');
     return v;
   };
 
@@ -180,7 +183,10 @@ export function buildServer(o: ServerOptions): FastifyInstance {
   app.get('/api/health', async () => { await store.status(); return { ok: true }; });
   app.get('/api/me', async (req) => {
     const user = await signedIn(req);
-    return { id: user.id, googleId: user.google_sub, email: user.email, gmail: user.gmail_state, sealing: { keyId: o.sealingKey.keyId, publicKey: o.sealingKeyPem }, mailboxes: await store.mailboxes(user.id) };
+    const app = user.gmail_method === 'app_password' ? await store.appPassword(user.id) : null; const key = appKey(user);
+    // The worker only finds out with the next mailbox; the courier may know sooner.
+    const gmail = user.gmail_state === 'connected' && app?.error ? 'revoked' : user.gmail_state;
+    return { id: user.id, googleId: user.google_sub, email: user.email, gmail, appPassword: app, appSealing: key && { keyId: key.sealingKey.keyId, publicKey: key.pem }, sealing: { keyId: o.sealingKey.keyId, publicKey: o.sealingKeyPem }, mailboxes: await store.mailboxes(user.id) };
   });
   // Apart from /api/me, which the website asks for again and again.
   app.get('/api/picture', async (req) => ({ picture: await store.picture((await signedIn(req)).id) }));
@@ -203,6 +209,15 @@ export function buildServer(o: ServerOptions): FastifyInstance {
     await limit('connect', user.id, 20, HOUR);
     if (!await store.holdPlace(user.id)) return { waitlist: true };
     return { url: toGoogle(reply, user) };
+  });
+  app.put('/api/gmail/app-password', async (req) => {
+    const user = await signedIn(req); const key = appKey(user);
+    if (!key) throw new HttpError(404, 'not_found');
+    const secret = sealed(body(req, ['sealed']).sealed, key.sealingKey);
+    await passwordLimit(user);
+    if (!await store.saveAppPassword(user.id, secret)) throw new HttpError(409, 'gmail_already_connected');
+    log('app_password_saved');
+    return { ok: true };
   });
   app.post('/api/gmail/disconnect', async (req) => {
     await store.disconnectGmail((await signedIn(req)).id);
