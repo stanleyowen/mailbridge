@@ -216,7 +216,7 @@ export function buildServer(o: ServerOptions): FastifyInstance {
     const secret = sealed(body(req, ['sealed']).sealed, key.sealingKey);
     await passwordLimit(user);
     if (!await store.saveAppPassword(user.id, secret)) throw new HttpError(409, 'gmail_already_connected');
-    log('app_password_saved');
+    log('gmail_app_connected');
     return { ok: true };
   });
   app.post('/api/gmail/disconnect', async (req) => {

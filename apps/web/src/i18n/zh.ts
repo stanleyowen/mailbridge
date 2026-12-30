@@ -56,6 +56,14 @@ export const zh: Record<Key, string> = {
   gmailText: '信件會送到 {email}。Google 會詢問兩項權限：新增信件和標籤，請兩項都勾選。', gmailUnverified: 'Google 可能會提醒這個應用程式未經驗證，這是正常的：Mailbridge 是小型免費服務，沒有接受 Google 每年一次的安全評估。', gmailButton: '前往 Google',
   waitTitle: 'Gmail 名額已滿', waitText: 'Google 限制未經驗證的應用程式總共最多 100 人使用。只有正在連結的人沒有完成時，才會空出名額。您也可以自行架設 Mailbridge。', waitRetry: '再查看一次',
   revokedTitle: '需要重新連結 Gmail', revokedText: 'Google 已不接受我們對 {email} 的權限，信件暫時停止送達。重新連結後會補上。', reconnect: '重新連結 Gmail',
+  apInstead: '改用應用程式密碼', apTitle: '使用應用程式密碼連結', apWarnTitle: '這會開放您的整個 Gmail',
+  apWarn: '使用 Google 本身的權限時，Mailbridge 只能新增信件。應用程式密碼則沒有這種限制。我們負責送信的程式無法讀取或刪除信件，但如果有人完全控制了我們的伺服器，兩者都做得到。請在能接受這項風險時才選擇。',
+  apStep1: '如果 Google 帳戶尚未開啟兩步驟驗證，請先開啟。', apStep1Link: '開啟兩步驟驗證', apStep2: '以 {email} 建立應用程式密碼，名稱填 Mailbridge。', apLink: '前往 Google 的應用程式密碼頁面', apStep3: '複製 16 個字母並貼到這裡。',
+  apHint: '請勿輸入您平常的 Google 密碼。公司或學校帳戶、進階保護計畫，以及只使用安全金鑰的帳戶無法建立應用程式密碼。',
+  apSure: '我了解這組應用程式密碼會開放我的整個 Gmail，而不只是新增信件。', apLock: '在您的瀏覽器中加密，只有負責送信到 Gmail 的程式能解開。', apSubmit: '連結',
+  apWait: '正在測試您的應用程式密碼', apGood: '可以使用', apGoodText: '您的信件會送到 {email}。', apSlow: '花的時間比平常久。您可以關閉這個視窗，結果會顯示在頁面上。',
+  apAgainTitle: 'Gmail 需要新的應用程式密碼', apAgainText: '{email} 的應用程式密碼已失效，信件暫時停止送達。更改 Google 密碼或在 Google 移除它時就會這樣。輸入新的密碼後，信件會補上。', apNew: '輸入新的應用程式密碼',
+  apRemove: '我們會立即刪除您的應用程式密碼。也請到 Google 移除它，這一步我們無法代勞。', accGmailApp: '已使用應用程式密碼連結',
   offTitle: 'Gmail 已中斷連結', offText: '您的信箱設定仍保留著，但重新連結 Gmail 之前，{email} 不會收到信件。',
   add: '新增信箱', count: '{n} / 3', max: '3 個信箱都已使用。如要新增，請先移除一個。', none: '還沒有信箱', noneText: '新增您想在 Gmail 收信的信箱。',
   stChecking: '登入中…', stWorking: '運作中', stChecked: '{time}檢查過', stPaused: '已暫停', stPassword: '需要您的密碼', stTrouble: '重試中', stWaiting: '等待 Gmail 連結',
@@ -93,6 +101,6 @@ export const zh: Record<Key, string> = {
 
   problem_link_expired: '登入逾時，請再試一次。', problem_not_allowed: '已取消 Google 登入。', problem_google_failed: 'Google 未完成登入，請再試一次。', problem_signed_out: '您已登出，請重新登入。',
   problem_wrong_account: '請選擇登入時使用的同一個 Google 帳戶，信件只會送到該帳戶。', problem_permission_missing: '需要兩項 Gmail 權限，請再試一次並全部勾選。', problem_waitlist: '最後一個名額剛被其他人使用。', problem_too_many_tries: '嘗試次數過多，請稍後再試。', problem_signups_closed: '目前尚未開放註冊。',
-  err_offline: '無法連線到 Mailbridge，請檢查網路後再試。', err_too_many: '最多可新增 3 個信箱。', err_gmail_not_connected: '請先連結 Gmail。', err_invalid_label: 'Gmail 不允許這個標籤名稱。', err_invalid_name: '請輸入較短的名稱。', err_key_mismatch: '密碼未送出：安全金鑰與本網站不符，請通知我們。', err_unknown: '發生錯誤，請再試一次。', err_invalid_server: '伺服器名稱無效。',
-  mb_login: '伺服器拒絕了這組使用者名稱或密碼。', mb_server_not_found: '找不到這個郵件伺服器，請檢查名稱。', mb_server_not_allowed: '無法使用這個伺服器地址。', mb_bad_certificate: '這個伺服器的安全憑證無效，因此沒有送出密碼。', mb_gmail_label_refused: 'Gmail 拒絕了這個標籤，請換個名稱。', mb_gmail_account_mismatch: '目前連結的 Gmail 帳戶與新增信箱時不同。為了保護您的信件，已暫停傳送，請通知我們。', mb_other: '連線失敗。我們會持續重試，信件不會遺失。',
+  err_offline: '無法連線到 Mailbridge，請檢查網路後再試。', err_too_many: '最多可新增 3 個信箱。', err_gmail_not_connected: '請先連結 Gmail。', err_invalid_label: 'Gmail 不允許這個標籤名稱。', err_invalid_name: '請輸入較短的名稱。', err_key_mismatch: '密碼未送出：安全金鑰與本網站不符，請通知我們。', err_invalid_app_password: '這不是應用程式密碼。它由 16 個英文字母組成，沒有數字。請勿在這裡輸入您平常的 Google 密碼。', err_gmail_already_connected: 'Gmail 已使用 Google 本身的權限連結，這種方式較安全。如要更換，請先中斷連結。', err_unknown: '發生錯誤，請再試一次。', err_invalid_server: '伺服器名稱無效。',
+  mb_login: '伺服器拒絕了這組使用者名稱或密碼。', mb_server_not_found: '找不到這個郵件伺服器，請檢查名稱。', mb_server_not_allowed: '無法使用這個伺服器地址。', mb_bad_certificate: '這個伺服器的安全憑證無效，因此沒有送出密碼。', mb_gmail_label_refused: 'Gmail 拒絕了這個標籤，請換個名稱。', mb_gmail_account_mismatch: '目前連結的 Gmail 帳戶與新增信箱時不同。為了保護您的信件，已暫停傳送，請通知我們。', mb_gmail_password_refused: 'Google 不接受這組應用程式密碼，請建立一組新的。', mb_gmail_address_missing: '請再輸入一次這個信箱的密碼，讓它的信件只會送到您自己的 Gmail 地址。', mb_other: '連線失敗。我們會持續重試，信件不會遺失。',
 };

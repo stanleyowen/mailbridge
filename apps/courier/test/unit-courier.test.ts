@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { parseAppPassword, parseGmailAppSecret } from '@mailbridge/core/validate';
+import { parseAppPassword } from '@mailbridge/core/app-password';
+import { parseGmailAppSecret } from '@mailbridge/core/validate';
 import { sentAt } from '../src/courier.ts';
 
 test('only app passwords are accepted, not real ones', () => {
