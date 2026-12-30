@@ -2,7 +2,7 @@
 
 Brings mail from any IMAP or POP mailbox into Gmail, around the clock.
 
-Google limits unapproved apps to 100 people. Everyone else can join the waitlist or run their own copy: see [deploy/README.md](deploy/README.md).
+Google limits unverified apps to 100 people in total, and Mailbridge won't be verified: that needs a security assessment every year. Everyone else can run their own copy: see [deploy/README.md](deploy/README.md).
 
 **Status: early.** The author has reviewed the security; nobody independent has yet.
 
