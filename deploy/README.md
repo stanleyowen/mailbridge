@@ -16,7 +16,7 @@ Containers on any Linux machine with Docker, reached through a Cloudflare Tunnel
 
 ## First time
 1. `./deploy/stage.sh /path/to/mailbridge`, then in that folder `./setup.sh`. It makes the keys in `secrets/` and prints `VITE_KEY_PIN` for `netlify.toml`.
-2. Google Cloud: a Web client with redirect `https://<api address>/callback`. Put its secret in `secrets/google_client_secret` (`chmod 600`). Under Data Access, list the permissions the api asks for: `openid`, `email`, `profile`, `gmail.insert` and `gmail.labels`.
+2. Google Cloud: a Web client with redirect `https://<api address>/callback`. Put its secret in `secrets/google_client_secret` (`chmod 600`). Under Data Access, list the permissions the api asks for: `openid`, `email`, `profile`, `gmail.insert` and `gmail.labels`. Under Audience, publish the app ("In production") without asking for verification: in Testing, only people you list can connect, and each permission ends after 7 days.
 3. `cp .env.example .env && chmod 600 .env`, then fill it in. For other addresses than the defaults, also set `ORIGIN` and `API_ORIGIN`. Both must be under the same domain.
 4. Optional alerts: put a Discord webhook address in `secrets/discord_url` and your own Google address in `ALERT_ACCOUNTS`.
 5. Cloudflare: Networks > Tunnels > create one, public hostname `<api address>` to `http://api:8787`.
@@ -33,7 +33,7 @@ name=mailbridge mode=sync repo=https://github.com/stanleyowen/mailbridge.git dir
 If an update adds a secret, run `./setup.sh` in the server folder before it is deployed.
 
 ## Alerts
-`monitor` looks once a minute and writes to Discord once per problem: Gmail needs reconnecting (and a day before that), a mailbox needs its password or is stuck, messages that could not be copied, no worker, no recent backup. Only the accounts in `ALERT_ACCOUNTS` are mentioned, never other people's. While the Google project is in Testing keep `GMAIL_ACCESS_DAYS=7`; afterwards set it to `0`.
+`monitor` looks once a minute and writes to Discord once per problem: Gmail needs reconnecting (and a day before that), a mailbox needs its password or is stuck, messages that could not be copied, no worker, no recent backup. Only the accounts in `ALERT_ACCOUNTS` are mentioned, never other people's. While the Google project is in Testing keep `GMAIL_ACCESS_DAYS=7`; once it is in production, verified or not, set it to `0` in `.env`.
 
 The server can't report its own outage. That needs a check from outside. GitHub Actions doesn't work for it here: on 2026-12-28 the live site answered GitHub's servers with 403, most likely Cloudflare's bot protection.
 
