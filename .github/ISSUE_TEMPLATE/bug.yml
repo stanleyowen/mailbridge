@@ -1,0 +1,30 @@
+name: Something doesn't work
+description: Mail that doesn't arrive, an error, or a problem on the website
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Please leave out passwords, email addresses and the contents of messages.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: input
+    id: provider
+    attributes:
+      label: Mail provider
+      description: The provider's name is enough, not your address.
+      placeholder: iCloud
+  - type: dropdown
+    id: gmail
+    attributes:
+      label: How is Gmail connected?
+      options: [Google's permission, App password, Not connected yet, I don't know]
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [mailbridge.stanleyowen.com, My own copy]
+    validations: { required: true }
