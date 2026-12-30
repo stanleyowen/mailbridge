@@ -11,13 +11,14 @@ import { createStore } from '../../worker/src/store.ts';
 import { createWorker } from '../../worker/src/worker.ts';
 import { createDb, dovecotSource, imapClient, IMAP, mail, PRIVATE_KEY, sealingKey, until, unwrapperFrom } from '../../worker/test/helpers.ts';
 import { fakeGoogle, person, PICTURE, type Person } from './fake-google.ts';
-import { createGoogle, GMAIL_SCOPES } from '../src/google.ts';
+import { createGoogle, GMAIL_SCOPES, type GoogleOptions } from '../src/google.ts';
 import { buildServer } from '../src/server.ts';
 import { createApiStore } from '../src/store.ts';
 
 const ORIGIN = 'https://mail.example.org'; const API = 'https://mail-api.example.org';
 let db: Awaited<ReturnType<typeof createDb>>; let g: Awaited<ReturnType<typeof fakeGoogle>>;
 let app: ReturnType<typeof buildServer>; let apiPool: Pool; let workerPool: Pool; let worker: ReturnType<typeof createWorker>;
+let googleOptions: GoogleOptions;
 const logs: string[] = [];
 const log = (e: string, f?: object) => { logs.push(`${e} ${JSON.stringify(f ?? {})}`); };
 
@@ -25,7 +26,7 @@ before(async () => {
   [db, g] = await Promise.all([createDb(), fakeGoogle()]);
   apiPool = createPool(db.apiUrl, 10); workerPool = createPool(db.workerUrl, 10);
   app = buildServer({ origin: ORIGIN, apiOrigin: API, earlyAccess: new Set(['early@gmail.example']), log, sealingKey, sealingKeyPem: 'PEM', clientIpHeader: 'cf-connecting-ip', perMinute: 100, store: createApiStore(apiPool, randomBytes(32)),
-    google: createGoogle({ clientId: 'client', clientSecret: 's', redirectUri: `${API}/callback`, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke`, fetch: g.fetch }) });
+    google: createGoogle(googleOptions = { clientId: 'client', clientSecret: 's', redirectUri: `${API}/callback`, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke`, fetch: g.fetch, picturesFrom: 0 }) });
   const store = createStore(workerPool, { retrySpeedup: 600 });
   const gmail = createGmail({ clientId: 'c', clientSecret: 's', userInfoUrl: `${g.url}/userinfo`, apiUrl: g.url, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke` });
   worker = createWorker({ store, log, engine: createEngine({ store, gmail, hashKey: Buffer.alloc(32) }), gmail, open: createSourceOpener(await dovecotSource()),
@@ -212,6 +213,18 @@ test('the Google picture is copied at sign-in, and never gets in the way of it',
   await assert.rejects(workerPool.query('SELECT * FROM pictures'), /permission denied/);
   await b.signIn({ ...who, picture: PICTURE }); await b.call('DELETE', '/api/me');
   assert.equal((await db.admin.query('SELECT count(*)::int AS n FROM pictures p LEFT JOIN users u ON u.id = p.user_id WHERE u.id IS NULL OR u.google_sub = $1', [who.sub])).rows[0].n, 0);
+});
+
+test('no picture before the day the privacy policy names', async () => {
+  const who = { ...person(), picture: PICTURE }; const b = browser(); const shown = async () => (await b.call('GET', '/api/picture')).json().picture;
+  googleOptions.picturesFrom = Date.now() + 60_000;
+  try {
+    const url = String((await b.call('GET', '/auth/google')).headers.location); assert.equal(new URL(url).searchParams.get('scope'), 'openid email');
+    assert.equal(await b.approve(url, who), null); assert.equal(await shown(), null); // not even if Google sends one unasked
+    googleOptions.picturesFrom = Date.now() - 1; assert.equal(await b.signIn(who), null); assert.ok(await shown());
+  } finally { googleOptions.picturesFrom = 0; }
+  delete googleOptions.picturesFrom; // the real date
+  try { assert.equal(new URL(String((await b.call('GET', '/auth/google')).headers.location)).searchParams.get('scope'), Date.now() < Date.UTC(2027, 0, 3, 16) ? 'openid email' : 'openid email profile'); } finally { googleOptions.picturesFrom = 0; }
 });
 
 test('cookies, headers, old sessions and signing out', async () => {

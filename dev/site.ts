@@ -16,7 +16,7 @@ const g = await fakeGoogle({ sub: 'you', email: 'you@gmail.com', picture: PICTUR
 const db = await createDb();
 const urls = { userInfoUrl: `${g.url}/userinfo`, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke` };
 const app = buildServer({ origin: 'http://localhost:5173', apiOrigin: 'http://localhost:8787', sealingKey, sealingKeyPem: PUBLIC_KEY, store: createApiStore(createPool(db.apiUrl), randomBytes(32)),
-  google: createGoogle({ clientId: 'client', clientSecret: 's', redirectUri: 'http://localhost:8787/callback', authUrl: `${g.url}/auth`, fetch: g.fetch, ...urls }) });
+  google: createGoogle({ clientId: 'client', clientSecret: 's', redirectUri: 'http://localhost:8787/callback', authUrl: `${g.url}/auth`, fetch: g.fetch, picturesFrom: 0, ...urls }) });
 const store = createStore(createPool(db.workerUrl)); const gmail = createGmail({ clientId: 'c', clientSecret: 's', apiUrl: g.url, ...urls });
 const worker = createWorker({ store, gmail, engine: createEngine({ store, gmail, hashKey: Buffer.alloc(32) }), open: createSourceOpener(await dovecotSource()), unwrapper: await unwrapperFrom(PRIVATE_KEY), pollSeconds: 5, popPollSeconds: 5, pushWaitMs: 5000 });
 await worker.start();
