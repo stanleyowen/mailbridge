@@ -10,7 +10,7 @@ import { createSourceOpener } from '../../worker/src/source.ts';
 import { createStore } from '../../worker/src/store.ts';
 import { createWorker } from '../../worker/src/worker.ts';
 import { createDb, dovecotSource, imapClient, IMAP, mail, PRIVATE_KEY, sealingKey, until, unwrapperFrom } from '../../worker/test/helpers.ts';
-import { fakeGoogle, person, type Person } from './fake-google.ts';
+import { fakeGoogle, person, PICTURE, type Person } from './fake-google.ts';
 import { createGoogle, GMAIL_SCOPES } from '../src/google.ts';
 import { buildServer } from '../src/server.ts';
 import { createApiStore } from '../src/store.ts';
@@ -25,7 +25,7 @@ before(async () => {
   [db, g] = await Promise.all([createDb(), fakeGoogle()]);
   apiPool = createPool(db.apiUrl, 10); workerPool = createPool(db.workerUrl, 10);
   app = buildServer({ origin: ORIGIN, apiOrigin: API, earlyAccess: new Set(['early@gmail.example']), log, sealingKey, sealingKeyPem: 'PEM', clientIpHeader: 'cf-connecting-ip', perMinute: 100, store: createApiStore(apiPool, randomBytes(32)),
-    google: createGoogle({ clientId: 'client', clientSecret: 's', redirectUri: `${API}/callback`, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke` }) });
+    google: createGoogle({ clientId: 'client', clientSecret: 's', redirectUri: `${API}/callback`, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke`, fetch: g.fetch }) });
   const store = createStore(workerPool, { retrySpeedup: 600 });
   const gmail = createGmail({ clientId: 'c', clientSecret: 's', userInfoUrl: `${g.url}/userinfo`, apiUrl: g.url, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke` });
   worker = createWorker({ store, log, engine: createEngine({ store, gmail, hashKey: Buffer.alloc(32) }), gmail, open: createSourceOpener(await dovecotSource()),
@@ -140,7 +140,7 @@ test('a mailbox pointed at another account starts there, without copying old mai
 
 test('nothing works signed out, and other sites are refused', async () => {
   const id = randomUUID(); const b = browser();
-  const routes: [string, string, unknown?][] = [['GET', '/api/me'], ['GET', '/api/export'], ['DELETE', '/api/me'], ['POST', '/api/logout', {}], ['POST', '/api/gmail/connect'], ['POST', '/api/gmail/disconnect'],
+  const routes: [string, string, unknown?][] = [['GET', '/api/me'], ['GET', '/api/picture'], ['GET', '/api/export'], ['DELETE', '/api/me'], ['POST', '/api/logout', {}], ['POST', '/api/gmail/connect'], ['POST', '/api/gmail/disconnect'],
     ['POST', '/api/mailboxes', {}], ['PUT', `/api/mailboxes/${id}/password`, {}], ['PATCH', `/api/mailboxes/${id}`, {}], ['DELETE', `/api/mailboxes/${id}`]];
   for (const [method, url, payload] of routes) assert.equal((await b.call(method, url, payload)).status, 401, `${method} ${url}`);
   const m = await member();
@@ -186,6 +186,32 @@ test('Gmail must be the same account, with both permissions', async () => {
   // Disconnecting and connecting again right away must not end the new permission.
   await b.call('POST', '/api/gmail/disconnect'); assert.equal(await state(), 'none');
   assert.equal(await b.connect(who), null); assert.equal(await state(), 'connected');
+});
+
+test('the Google picture is copied at sign-in, and never gets in the way of it', async () => {
+  const who = person(); const b = browser(); const good = { ...g.picture };
+  const shown = async () => (await b.call('GET', '/api/picture')).json().picture as string | null;
+  const url = String((await b.call('GET', '/auth/google')).headers.location);
+  assert.equal(new URL(url).searchParams.get('scope'), 'openid email profile');
+  await b.signIn(who); assert.equal(await shown(), null);
+  const data = `data:image/png;base64,${good.image.toString('base64')}`;
+  await b.signIn({ ...who, picture: PICTURE }); assert.equal(await shown(), data);
+  assert.equal((await b.call('GET', '/api/export')).json().user.picture, data);
+  // Whatever goes wrong, people get in and the last good one stays.
+  try {
+    for (const bad of [{ status: 500 }, { type: 'image/svg+xml' }, { type: 'text/html' }, { image: Buffer.alloc(64 * 1024 + 1) }, { image: Buffer.alloc(0) }]) {
+      Object.assign(g.picture, good, bad);
+      assert.equal(await b.signIn({ ...who, picture: PICTURE }), null); assert.equal(await shown(), data, JSON.stringify(Object.keys(bad)));
+    }
+  } finally { Object.assign(g.picture, good); }
+  for (const picture of ['http://lh3.googleusercontent.com/a', 'https://googleusercontent.com.evil.example/a', 'https://lh3.googleusercontent.com:8443/a', `${g.url}/picture`, 'nonsense']) {
+    assert.equal(await b.signIn({ ...who, picture }), null); assert.equal(await shown(), data, picture);
+  }
+  await b.signIn(who); assert.equal(await shown(), null); // removed at Google
+  // Only the api may see it, and it goes with the account.
+  await assert.rejects(workerPool.query('SELECT * FROM pictures'), /permission denied/);
+  await b.signIn({ ...who, picture: PICTURE }); await b.call('DELETE', '/api/me');
+  assert.equal((await db.admin.query('SELECT count(*)::int AS n FROM pictures p LEFT JOIN users u ON u.id = p.user_id WHERE u.id IS NULL OR u.google_sub = $1', [who.sub])).rows[0].n, 0);
 });
 
 test('cookies, headers, old sessions and signing out', async () => {

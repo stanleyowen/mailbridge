@@ -158,6 +158,9 @@ export function buildServer(o: ServerOptions): FastifyInstance {
       if (!id) return back('signups_closed');
       log('signed_up');
     }
+    // If it can't be fetched right now, the one from last time stays.
+    const picture = who.picture ? await google.picture(who.picture) : null;
+    if (picture || !who.picture) await store.setPicture(id!, picture);
     const old = cookies(req, SESSION);
     if (old) await store.endSession(old);
     setCookie(reply, SESSION, await store.createSession(id!), 30 * 24 * HOUR);
@@ -179,6 +182,8 @@ export function buildServer(o: ServerOptions): FastifyInstance {
     const user = await signedIn(req);
     return { id: user.id, googleId: user.google_sub, email: user.email, gmail: user.gmail_state, sealing: { keyId: o.sealingKey.keyId, publicKey: o.sealingKeyPem }, mailboxes: await store.mailboxes(user.id) };
   });
+  // Apart from /api/me, which the website asks for again and again.
+  app.get('/api/picture', async (req) => ({ picture: await store.picture((await signedIn(req)).id) }));
   app.get('/api/export', async (req, reply) => {
     const user = await signedIn(req);
     reply.header('content-disposition', 'attachment; filename="mailbridge-export.json"');
