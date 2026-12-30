@@ -1,7 +1,7 @@
 import { useWords, type Lang } from './i18n.ts';
 
 const CONTACT = 'me@stanleyowen.com';
-const DATE = '2027-01-04';
+const DATE = '2026-12-31';
 type Doc = { title: string; since: string; contact: string; coming?: [string, ...string[]]; parts: [string, string[]][] };
 
 const PRIVACY: Record<Lang, Doc> = {
