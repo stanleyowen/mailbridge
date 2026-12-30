@@ -10,6 +10,7 @@ import { createSourceOpener } from '../../worker/src/source.ts';
 import { createStore } from '../../worker/src/store.ts';
 import { createWorker } from '../../worker/src/worker.ts';
 import { createDb, dovecotSource, imapClient, IMAP, mail, PRIVATE_KEY, sealingKey, until, unwrapperFrom } from '../../worker/test/helpers.ts';
+import { appSecret, COURIER_PEM, courierKey } from '../../courier/test/helpers.ts';
 import { fakeGoogle, person, PICTURE, type Person } from './fake-google.ts';
 import { createGoogle, GMAIL_SCOPES, type GoogleOptions } from '../src/google.ts';
 import { buildServer } from '../src/server.ts';
@@ -20,12 +21,14 @@ let db: Awaited<ReturnType<typeof createDb>>; let g: Awaited<ReturnType<typeof f
 let app: ReturnType<typeof buildServer>; let apiPool: Pool; let workerPool: Pool; let worker: ReturnType<typeof createWorker>;
 let googleOptions: GoogleOptions;
 const logs: string[] = [];
+/** On for nobody, except in the test about it. */
+const appPasswords: NonNullable<Parameters<typeof buildServer>[0]['appPasswords']> = { sealingKey: courierKey, pem: COURIER_PEM, only: new Set<string>() };
 const log = (e: string, f?: object) => { logs.push(`${e} ${JSON.stringify(f ?? {})}`); };
 
 before(async () => {
   [db, g] = await Promise.all([createDb(), fakeGoogle()]);
   apiPool = createPool(db.apiUrl, 10); workerPool = createPool(db.workerUrl, 10);
-  app = buildServer({ origin: ORIGIN, apiOrigin: API, earlyAccess: new Set(['early@gmail.example']), log, sealingKey, sealingKeyPem: 'PEM', clientIpHeader: 'cf-connecting-ip', perMinute: 100, store: createApiStore(apiPool, randomBytes(32)),
+  app = buildServer({ origin: ORIGIN, apiOrigin: API, earlyAccess: new Set(['early@gmail.example']), log, sealingKey, sealingKeyPem: 'PEM', appPasswords, clientIpHeader: 'cf-connecting-ip', perMinute: 100, store: createApiStore(apiPool, randomBytes(32)),
     google: createGoogle(googleOptions = { clientId: 'client', clientSecret: 's', redirectUri: `${API}/callback`, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke`, fetch: g.fetch, picturesFrom: 0 }) });
   const store = createStore(workerPool, { retrySpeedup: 600 });
   const gmail = createGmail({ clientId: 'c', clientSecret: 's', userInfoUrl: `${g.url}/userinfo`, apiUrl: g.url, tokenUrl: `${g.url}/token`, revokeUrl: `${g.url}/revoke` });
@@ -325,6 +328,31 @@ test('exactly one person gets the last place', async () => {
     await db.admin.query('UPDATE service SET gmail_places = NULL'); g.revoked.length = 0;
     assert.equal(await loser.b.connect(loser.who), null);
   } finally { await db.admin.query('UPDATE service SET gmail_places = $1', [before.gmail_places]); }
+});
+
+test('a Gmail app password takes no place, and is off unless switched on', async () => {
+  const who = person(); const b = browser(); assert.equal(await b.signIn(who), null);
+  const put = async (sealed: unknown) => { const r = await b.call('PUT', '/api/gmail/app-password', { sealed }); return [r.status, r.json().error]; };
+  const me = async () => (await b.call('GET', '/api/me')).json();
+  const id = (await me()).id; const good = await appSecret(id, who.email);
+  assert.equal((await me()).appSealing, null); assert.equal((await put(good))[0], 404);
+  appPasswords.only = undefined;
+  try {
+    assert.deepEqual((await me()).appSealing, { keyId: courierKey.keyId, publicKey: COURIER_PEM });
+    // Locked with the worker's key it would be readable by the worker, so it is refused.
+    assert.equal((await put(await seal(sealingKey, { purpose: 'gmail-app-password', userId: id }, { address: who.email, password: IMAP.appPassword })))[0], 400);
+    assert.equal((await put('abcdabcdabcdabcd'))[0], 400);
+    const other = browser(); assert.equal((await other.call('PUT', '/api/gmail/app-password', { sealed: good })).status, 401);
+    assert.deepEqual(await put(good), [200, undefined]);
+    const now = await me(); assert.equal(now.gmail, 'connected'); assert.deepEqual(now.appPassword, { checkedAt: null, error: null });
+    assert.ok(!(await b.call('GET', '/api/export')).body.includes('mb1.'));
+    assert.equal((await db.admin.query('SELECT gmail_place FROM users WHERE id = $1', [id])).rows[0].gmail_place, 'none');
+    // What the courier finds out shows up at once.
+    await db.admin.query(`UPDATE gmail_app_credentials SET checked_at = now(), error = 'gmail_password_refused' WHERE user_id = $1`, [id]);
+    assert.equal((await me()).gmail, 'revoked');
+    assert.equal((await b.call('POST', '/api/gmail/disconnect')).status, 200); assert.equal((await me()).gmail, 'none'); assert.equal((await me()).appPassword, null);
+    assert.equal(await b.connect(who), null); assert.deepEqual(await put(good), [409, 'gmail_already_connected']);
+  } finally { appPasswords.only = new Set(); }
 });
 
 test('the api cannot read secrets back, and logs hold no personal data', async () => {

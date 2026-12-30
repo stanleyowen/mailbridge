@@ -82,11 +82,11 @@ export function errorText(e: unknown, t: T): string {
 }
 export const ErrorLine = ({ text }: { text: string }) => text ? <p className="error" role="alert">{text}</p> : null;
 
-export function Confirm({ title, text, action, onConfirm, onClose }: { title: string; text: string; action: string; onConfirm: () => Promise<unknown>; onClose: () => void }) {
+export function Confirm({ title, text, more, action, onConfirm, onClose }: { title: string; text: string; more?: ReactNode; action: string; onConfirm: () => Promise<unknown>; onClose: () => void }) {
   const { t } = useWords(); const { busy, error, run } = useAction();
   return (
     <Dialog title={title} onClose={onClose}>
-      <p>{text}</p>
+      <p>{text}</p>{more}
       <ErrorLine text={error} />
       <footer><button type="button" className="quiet" onClick={onClose}>{t('cancel')}</button>
         <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { await onConfirm(); onClose(); })}>{action}</button></footer>

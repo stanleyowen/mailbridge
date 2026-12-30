@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { call, type Me } from './api.ts';
+import { appPasswords, call, type Me } from './api.ts';
+import { AppPassword, RemoveAtGoogle } from './AppPassword.tsx';
 import { connectGmail } from './Dashboard.tsx';
 import { useWords } from './i18n.ts';
 import { Avatar, Confirm, ErrorLine, Icon, Link, useAction } from './ui.tsx';
@@ -14,7 +15,7 @@ const GMAIL = {
 
 export function Settings({ me, picture, refresh, onLeave }: { me: Me; picture: string | null; refresh: () => Promise<unknown>; onLeave: () => void }) {
   const { t } = useWords(); const { busy, error, run } = useAction();
-  const [open, setOpen] = useState<'disconnect' | 'delete' | null>(null);
+  const [open, setOpen] = useState<'app' | 'disconnect' | 'delete' | null>(null);
   const close = () => setOpen(null);
   const signOutAll = () => run(async () => { await call('POST', '/api/logout', { everywhere: true }); onLeave(); });
   const download = () => run(async () => {
@@ -22,16 +23,17 @@ export function Settings({ me, picture, refresh, onLeave }: { me: Me; picture: s
     Object.assign(document.createElement('a'), { href: url, download: 'mailbridge-export.json' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   });
-  const gmail = GMAIL[me.gmail];
+  const gmail = GMAIL[me.gmail]; const byApp = !!me.appPassword && (me.gmail === 'connected' || me.gmail === 'revoked');
   return (
     <main id="main" tabIndex={-1} className="dash settings">
       <div className="overview"><Link className="back" to="/"><Icon name="back" />{t('mailboxes')}</Link><h1>{t('settings')}</h1></div>
       <ErrorLine text={error} />
       {/* One card for both: people always sign in with the address their mail goes to. */}
       <div className="rows"><section className="row">
-        <div className="who"><Avatar email={me.email} picture={picture} /><div><h2>{me.email}</h2><p className={`status ${gmail.tone}`}><i aria-hidden="true" />{t(gmail.text)}</p></div></div>
+        <div className="who"><Avatar email={me.email} picture={picture} /><div><h2>{me.email}</h2><p className={`status ${gmail.tone}`}><i aria-hidden="true" />{t(!byApp ? gmail.text : me.gmail === 'connected' ? 'accGmailApp' : 'apAgainTitle')}</p></div></div>
         <div className="actions">
-          <button className={me.gmail === 'connected' ? undefined : 'primary'} disabled={busy} onClick={() => run(() => connectGmail(refresh))}>{t(gmail.action)}</button>
+          <button className={me.gmail === 'connected' ? undefined : 'primary'} disabled={busy} onClick={() => (byApp ? setOpen('app') : run(() => connectGmail(refresh)))}>{t(byApp ? 'apNew' : gmail.action)}</button>
+          {!byApp && me.gmail !== 'connected' && appPasswords(me) && <button onClick={() => setOpen('app')}>{t('apInstead')}</button>}
           {(me.gmail === 'connected' || me.gmail === 'revoked') && <button onClick={() => setOpen('disconnect')}>{t('disconnect')}</button>}
         </div>
       </section></div>
@@ -40,8 +42,9 @@ export function Settings({ me, picture, refresh, onLeave }: { me: Me; picture: s
         <Row title={t('accData')} text={t('accDataText')}><button disabled={busy} onClick={download}>{t('exportData')}</button></Row>
       </div>
       <div className="rows"><Row title={t('accDelete')} text={t('accDeleteText')}><button className="danger-text" onClick={() => setOpen('delete')}>{t('deleteAccount')}</button></Row></div>
-      {open === 'disconnect' && <Confirm title={t('disconnectTitle')} text={t('disconnectText')} action={t('disconnect')} onClose={close} onConfirm={async () => { await call('POST', '/api/gmail/disconnect'); await refresh(); }} />}
-      {open === 'delete' && <Confirm title={t('deleteAccountTitle')} text={t('deleteAccountText')} action={t('deleteAccount')} onClose={close} onConfirm={async () => { await call('DELETE', '/api/me'); onLeave(); }} />}
+      {open === 'app' && <AppPassword me={me} refresh={refresh} onClose={close} />}
+      {open === 'disconnect' && <Confirm title={t('disconnectTitle')} text={t('disconnectText')} more={<RemoveAtGoogle me={me} />} action={t('disconnect')} onClose={close} onConfirm={async () => { await call('POST', '/api/gmail/disconnect'); await refresh(); }} />}
+      {open === 'delete' && <Confirm title={t('deleteAccountTitle')} text={t('deleteAccountText')} more={<RemoveAtGoogle me={me} />} action={t('deleteAccount')} onClose={close} onConfirm={async () => { await call('DELETE', '/api/me'); onLeave(); }} />}
     </main>
   );
 }

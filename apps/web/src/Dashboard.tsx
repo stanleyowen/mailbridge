@@ -1,12 +1,13 @@
 import { Fragment, useState } from 'react';
 import { AddMailbox } from './AddMailbox.tsx';
-import { call, type Box, type Me } from './api.ts';
+import { appPasswords, call, type Box, type Me } from './api.ts';
+import { AppPassword } from './AppPassword.tsx';
 import { EditForm, PasswordForm } from './Forms.tsx';
 import { ago, useWords, type Key, type T } from './i18n.ts';
 import { guess } from './providers.ts';
 import { Confirm, ErrorLine, Icon, mailboxError, Menu, Tile, useAction } from './ui.tsx';
 
-type Open = { kind: 'add' } | { kind: 'password' | 'edit' | 'remove'; box: Box } | null;
+type Open = { kind: 'add' | 'app' } | { kind: 'password' | 'edit' | 'remove'; box: Box } | null;
 const MAX = 3;
 
 function status(b: Box, me: Me): { tone: 'good' | 'wait' | 'bad' | 'off'; key: Key } {
@@ -61,23 +62,24 @@ export async function connectGmail(refresh: () => Promise<unknown>) {
   const r = await call<{ url?: string }>('POST', '/api/gmail/connect');
   if (r.url) location.assign(r.url); else await refresh();
 }
-function ConnectButton({ text, refresh }: { text: string; refresh: () => Promise<unknown> }) {
-  const { busy, error, run } = useAction();
-  return <><ErrorLine text={error} /><button className="primary" disabled={busy} onClick={() => run(() => connectGmail(refresh))}>{text}</button></>;
+function ConnectButton({ me, text, refresh, onApp }: { me: Me; text: string; refresh: () => Promise<unknown>; onApp: () => void }) {
+  const { t } = useWords(); const { busy, error, run } = useAction();
+  return <><ErrorLine text={error} /><div className="actions"><button className="primary" disabled={busy} onClick={() => run(() => connectGmail(refresh))}>{text}</button>{appPasswords(me) && <button onClick={onApp}>{t('apInstead')}</button>}</div></>;
 }
 
-function GmailNotice({ me, refresh }: { me: Me; refresh: () => Promise<unknown> }) {
+function GmailNotice({ me, refresh, onApp }: { me: Me; refresh: () => Promise<unknown>; onApp: () => void }) {
   const { t } = useWords();
+  if (me.gmail === 'revoked' && me.appPassword) return <section className="connect"><h2>{t('apAgainTitle')}</h2><p>{t('apAgainText', { email: me.email })}</p><button className="primary" onClick={onApp}>{t('apNew')}</button></section>;
   const [title, text, button] = me.gmail === 'waitlist' ? ['waitTitle', 'waitText', 'waitRetry'] as const : me.gmail === 'revoked' ? ['revokedTitle', 'revokedText', 'reconnect'] as const : ['offTitle', 'offText', 'reconnect'] as const;
-  return <section className="connect"><h2>{t(title)}</h2><p>{t(text, { email: me.email })}</p><ConnectButton text={t(button)} refresh={refresh} /></section>;
+  return <section className="connect"><h2>{t(title)}</h2><p>{t(text, { email: me.email })}</p><ConnectButton me={me} text={t(button)} refresh={refresh} onApp={onApp} /></section>;
 }
 
 /** The first three things to do. Goes away once a mailbox has been checked. */
-function Setup({ me, onAdd, refresh }: { me: Me; onAdd: () => void; refresh: () => Promise<unknown> }) {
+function Setup({ me, onAdd, onApp, refresh }: { me: Me; onAdd: () => void; onApp: () => void; refresh: () => Promise<unknown> }) {
   const { t } = useWords();
   const now = me.gmail !== 'connected' ? 0 : me.mailboxes.length === 0 ? 1 : 2;
   const steps = [
-    { title: t('setGmail'), body: <><p>{t('gmailText', { email: me.email })}</p><p className="small">{t('gmailUnverified')}</p><ConnectButton text={t('gmailButton')} refresh={refresh} /></> },
+    { title: t('setGmail'), body: <><p>{t('gmailText', { email: me.email })}</p><p className="small">{t('gmailUnverified')}</p><ConnectButton me={me} text={t('gmailButton')} refresh={refresh} onApp={onApp} /></> },
     { title: t('setBox'), body: <><p>{t('setBoxText')}</p><button className="primary" onClick={onAdd}>{t('add')}</button></> },
     { title: t('setFirst'), body: <p>{t('setFirstText')}</p> },
   ];
@@ -92,7 +94,7 @@ function Setup({ me, onAdd, refresh }: { me: Me; onAdd: () => void; refresh: () 
 export function Dashboard({ me, refresh }: { me: Me; refresh: () => Promise<unknown> }) {
   const { t } = useWords();
   const [open, setOpen] = useState<Open>(null);
-  const close = () => setOpen(null); const add = () => setOpen({ kind: 'add' });
+  const close = () => setOpen(null); const add = () => setOpen({ kind: 'add' }); const app = () => setOpen({ kind: 'app' });
   const boxes = me.mailboxes; const connected = me.gmail === 'connected';
   const fresh = boxes.every((b) => !b.checkedAt && !b.error && b.state === 'active');
   const setup = fresh && me.gmail !== 'waitlist' && me.gmail !== 'revoked' && (connected || !boxes.length);
@@ -102,12 +104,13 @@ export function Dashboard({ me, refresh }: { me: Me; refresh: () => Promise<unkn
   return (
     <main id="main" tabIndex={-1} className="dash">
       <div className="overview" data-tone={setup || !boxes.length ? undefined : o.tone}><h1>{setup || !boxes.length ? t('overSetup') : o.text}</h1>{connected && <p>{t('connectedTo', { email: me.email })}</p>}</div>
-      {setup ? <Setup me={me} onAdd={add} refresh={refresh} /> : !connected && <GmailNotice me={me} refresh={refresh} />}
+      {setup ? <Setup me={me} onAdd={add} onApp={app} refresh={refresh} /> : !connected && <GmailNotice me={me} refresh={refresh} onApp={app} />}
       {boxes.length > 0 && <section aria-labelledby="boxes-title">
         <div className="section-head"><h2 id="boxes-title">{t('mailboxes')} <span>{t('count', { n: boxes.length })}</span></h2>{connected && boxes.length < MAX && <button onClick={add}><Icon name="plus" />{t('add')}</button>}</div>
         <ul className="mailboxes">{sorted.map((b) => <Mailbox key={b.id} box={b} me={me} open={setOpen} refresh={refresh} />)}</ul>
         {boxes.length >= MAX && <p className="small">{t('max')}</p>}
       </section>}
+      {open?.kind === 'app' && <AppPassword me={me} refresh={refresh} onClose={close} />}
       {open?.kind === 'add' && <AddMailbox me={me} refresh={refresh} onClose={close} />}
       {open?.kind === 'password' && <PasswordForm me={me} box={open.box} refresh={refresh} onClose={close} />}
       {open?.kind === 'edit' && <EditForm box={open.box} onClose={close} onDone={refresh} />}
