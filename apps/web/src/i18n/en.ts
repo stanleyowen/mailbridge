@@ -20,7 +20,7 @@ export const en = {
   how2Title: 'Add your other mailbox', how2: 'Pick your provider and enter the password. Your browser locks it before it is sent.',
   how3Title: 'Read everything in Gmail', how3: 'New mail usually arrives within seconds, or in about a minute on older servers. A label shows where it came from.',
   useTitle: 'What Mailbridge uses Google for', useText: 'Mailbridge asks for three things, and uses each only to bring your mail into Gmail.',
-  use1Title: 'Your Google address', use1: 'Signs you in, and makes sure your mail goes only to your own account.',
+  use1Title: 'Your Google address and picture', use1: 'Signs you in, shows which account you’re using, and makes sure your mail goes only to your own account.',
   use2Title: 'Adding mail to Gmail', use2: 'Puts copies of new mail from your other mailbox into your Gmail. It doesn’t let Mailbridge read, search or delete your mail there.',
   use3Title: 'Managing labels', use3: 'Finds or creates the label you chose, so you can see where each message came from.',
   useLimits: 'Your Google data isn’t sold or used for advertising. Mailbridge only copies email: it has no AI features, and doesn’t create or edit images.', usePolicy: 'Read the privacy policy',
@@ -50,7 +50,7 @@ export const en = {
   endTitle: 'Bring your mail together.',
 
   // Signed in
-  mailboxes: 'Mailboxes', account: 'Account',
+  mailboxes: 'Mailboxes', settings: 'Settings', accMenu: 'Account menu for {email}', accSignedIn: 'Signed in as',
   overGood: 'Everything is working', overOne: '1 mailbox needs you', overMany: '{n} mailboxes need you', overTrouble: 'A mailbox can’t be reached', overChecking: 'Checking your mailbox', overPaused: 'Everything is paused', overGmail: 'Mail is on hold',
   overSetup: 'Let’s get your mail into Gmail', connectedTo: 'Delivering to {email}',
   setupLabel: 'Setup', setGmail: 'Connect Gmail', setBox: 'Add a mailbox', setBoxText: 'Choose the one whose mail you want in Gmail. You can add up to 3.', setFirst: 'First check', setFirstText: 'Mailbridge logs in and looks for new mail. This takes a few seconds.', setDone: 'Done',
@@ -63,9 +63,9 @@ export const en = {
   copied: '{n} copied', failedMail: '{n} could not be copied', pause: 'Pause', resume: 'Resume', edit: 'Edit name and label', changePassword: 'Change password', enterPassword: 'Enter password', remove: 'Remove', more: 'More for {name}',
   removeTitle: 'Remove {name}?', removeText: 'Its password is deleted and new mail stops being copied. Mail already in Gmail stays.',
 
-  // Account
-  accGmail: 'Gmail', accGmailNone: 'Not connected', renew: 'Renew connection', disconnect: 'Disconnect', disconnectTitle: 'Disconnect Gmail?', disconnectText: 'Mail stops arriving until you connect again. Your mailboxes stay saved.',
-  accSession: 'Signed in', accSessionText: 'As {email}. Signing out doesn’t stop your mail.', signOut: 'Sign out', signOutAll: 'Sign out everywhere',
+  // Settings
+  accGmailGood: 'Your mail arrives here', accGmailNone: 'Gmail isn’t connected', renew: 'Renew connection', disconnect: 'Disconnect', disconnectTitle: 'Disconnect Gmail?', disconnectText: 'Mail stops arriving until you connect again. Your mailboxes stay saved.',
+  accSession: 'Signed-in devices', accSessionText: 'Signs you out on every device, including this one. Your mail keeps arriving.', signOut: 'Sign out', signOutAll: 'Sign out everywhere',
   accData: 'Your data', accDataText: 'Your account, mailboxes and sign-ins as one file. Locked passwords and message fingerprints are left out.', exportData: 'Download',
   accDelete: 'Delete account', accDeleteText: 'Removes your mailboxes, passwords and settings right away.', deleteAccount: 'Delete account',
   deleteAccountTitle: 'Delete your account?', deleteAccountText: 'Your mailboxes, saved passwords and settings are removed now, and Mailbridge gives up its Gmail access. Mail already copied stays in Gmail.',
