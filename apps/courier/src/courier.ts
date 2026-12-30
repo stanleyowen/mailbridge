@@ -34,7 +34,7 @@ export function sentAt(raw: Buffer, now = Date.now()): Date | undefined {
 }
 
 export function createCourier(o: CourierOptions) {
-  const { store, log = () => {}, maxMessage = 50 * 2 ** 20, maxHeld = 192 * 2 ** 20, maxDay = 450 * 2 ** 20, idleMs = 60_000, tryMs = 1_500, retryLoginMs = 60_000 } = o;
+  const { store, log = () => {}, maxMessage = 50 * 2 ** 20, maxHeld = 128 * 2 ** 20, maxDay = 450 * 2 ** 20, idleMs = 60_000, tryMs = 1_500, retryLoginMs = 60_000 } = o;
   const sessions = new Map<string, Session>();
   const days = new Map<string, number>(); let today = '';
   if (o.token.length < 32) throw new Error('the token is too short');
@@ -108,7 +108,8 @@ export function createCourier(o: CourierOptions) {
       }
       if (no) throw no;
       if (!req.complete || !size) throw new CourierError('message', 'source_read_failed');
-      return { raw: Buffer.concat(parts), done };
+      const raw = Buffer.concat(parts); parts.length = 0; // not in memory twice
+      return { raw, done };
     } catch (e) { done(); throw e instanceof CourierError ? e : new CourierError('message', 'source_read_failed'); }
   }
 
