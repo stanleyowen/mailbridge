@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [apps/api/test/int-api, apps/worker/test/int-delivery, apps/worker/test/int-failures, apps/worker/test/int-scale, apps/worker/test/int-hostile, apps/worker/test/int-pop, apps/monitor/test/int-monitor]
+        suite: [apps/api/test/int-api, apps/courier/test/int-courier, apps/worker/test/int-delivery, apps/worker/test/int-failures, apps/worker/test/int-scale, apps/worker/test/int-hostile, apps/worker/test/int-pop, apps/monitor/test/int-monitor]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
@@ -70,3 +70,13 @@ jobs:
           reach 1.1.1.1 443
           for port in 993 995; do sudo python3 -m http.server $port --bind 0.0.0.0 >/dev/null 2>&1 & done; sleep 2
           for ip in 172.17.0.1 $(hostname -I | tr ' ' '\n' | grep -v :); do for port in 993 995; do if reach "$ip" $port; then echo "reached $ip"; exit 1; fi; done; done
+      - name: The courier reaches only mail servers, and only the worker reaches the courier
+        working-directory: ${{ runner.temp }}/stack
+        run: |
+          reach() { docker compose exec -T "$1" node -e 'const s=require("net").connect({host:process.argv[1],port:+process.argv[2],timeout:3000});s.on("connect",()=>process.exit(0));for(const e of ["timeout","error"])s.on(e,()=>process.exit(1))' "$2" "$3"; }
+          reach courier imap.gmail.com 993
+          if reach courier 1.1.1.1 443; then echo "the courier reached port 443"; exit 1; fi
+          for ip in 172.17.0.1 $(hostname -I | tr ' ' '\n' | grep -v :); do if reach courier "$ip" 993; then echo "the courier reached $ip"; exit 1; fi; done
+          reach worker 10.77.32.2 8790
+          db=$(docker compose exec -T courier node -p 'Object.values(require("os").networkInterfaces()).flat().find((a) => a.address.startsWith("10.77.31.")).address')
+          for from in admin api monitor; do for ip in 10.77.32.2 "$db"; do if reach $from "$ip" 8790; then echo "$from reached the courier"; exit 1; fi; done; done
